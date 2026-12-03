@@ -1,0 +1,700 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0041A4CC670B1DD74A062B07 /* RunDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93F1572571F08835AA0E98A /* RunDetailView.swift */; };
+		00E20A52B7AE479F59236E4B /* DocumentReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */; };
+		00EC2E429112A641DE914D6D /* RunTeamsActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */; };
+		028DE79AECED088E749B0719 /* BiometricAuthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DD5BBFA8352AA94D48404A /* BiometricAuthorizer.swift */; };
+		0FD55711045CF6E52414393B /* CompanionSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3547B21DAB9B55BBE8F6E1B8 /* CompanionSnapshot.swift */; };
+		18839F362354508DA850D775 /* MobileDeployment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 824A87C83CD19F2BE0F24987 /* MobileDeployment.swift */; };
+		19C382472D468E2F43604ABC /* SecureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED9A3D582E9A42BECF5EDD33 /* SecureStore.swift */; };
+		2180BE35ADE95F381746EC2A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 36361B2A07AB29FC41CCDA17 /* Assets.xcassets */; };
+		261B6E6F0BC8E6539635484D /* LiveActivityCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A6B36A313D006779F4340E /* LiveActivityCrypto.swift */; };
+		2CAAA3148375037777018C2C /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A099ECB86CEE7B7D47F94461 /* DemoData.swift */; };
+		3982C754A529AF18D9079D09 /* RunTeamsLiveActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC39484AB76B976BEA59D99D /* RunTeamsLiveActivityViews.swift */; };
+		4322F25FC9683A22B7478C1E /* AccountContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664F383CF115F60D55F60B9A /* AccountContract.swift */; };
+		4A84620C00D67C35563C9514 /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 382984799D4284FE6BCE550F /* BrandAssets.xcassets */; };
+		4D422E6895A20ECAF265328A /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C394CE3935BB49CF83B1E380 /* ActivityView.swift */; };
+		5304D1DB5E050554D164271F /* RunTeamsLiveActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC39484AB76B976BEA59D99D /* RunTeamsLiveActivityViews.swift */; };
+		58FFE09DBA3A0DCB58055603 /* PipelineBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EC18EF4F49CA7F54CE9CC0 /* PipelineBoardView.swift */; };
+		5C6BA50F7DC9280B69598CDD /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F69FF528470D51636FD8281 /* DesignSystem.swift */; };
+		60CCE9521EC174ABBE107824 /* RunTeamsMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58298DD5ED75838FA198FD21 /* RunTeamsMobileApp.swift */; };
+		64B5EDB621BF81F8B9BDF8BA /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930AF6366E0821EFA38C3780 /* AppModel.swift */; };
+		690E77A2BF81BBB0313AC458 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A0D10C9259057C881FC6EB92 /* PrivacyInfo.xcprivacy */; };
+		72031C9F93356BE58B0D0472 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF1D20DC72CC862196A049E /* LiveActivityManager.swift */; };
+		76AB1B8FEAE96EEDBBBF13A7 /* LocalConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F418C18F493F2EF46425AE97 /* LocalConnectionTests.swift */; };
+		771AA38F7B598DB374868ADF /* RunTeamsSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */; };
+		774FBB44FF8C4EE55D920D2F /* RunTeamsLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F9082A68A71B6B2BD542BF87 /* RunTeamsLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		9153A590A835248E3135779D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FE3AB57B99525092995C03 /* NotificationManager.swift */; };
+		958CE783974FA607123676AF /* UIShowcaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F92CF460627368D2A7E74A6 /* UIShowcaseView.swift */; };
+		A28FC706E41C2535EC1D1568 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8853E3613B1AB04CE844CC7 /* Models.swift */; };
+		A94B686A34E319E688A97A47 /* LiveActivityPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3E9DC9C1C62228DE796D48 /* LiveActivityPreviewView.swift */; };
+		AE06CF87595C0A82B23EBBD4 /* RunTeamsActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */; };
+		AE91E2B0D90E37598E26CBBD /* LiveActivityCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A6B36A313D006779F4340E /* LiveActivityCrypto.swift */; };
+		B202D2F75A672044E033E4B3 /* MobileHostConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6F30D891D26BE034479398 /* MobileHostConnection.swift */; };
+		BBCB302626DDB8A486654C57 /* AppEdition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5344ED93D370FB9455E900 /* AppEdition.swift */; };
+		C3DFC40B63B7B19567967903 /* MobileAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F86B772FA4DD4865D33535 /* MobileAPI.swift */; };
+		C5884DDAE33CFF4C786A9797 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A75074ADF9155B6B2BA6462 /* RootView.swift */; };
+		D8EE6CBF337EBE121DD63FFB /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 382984799D4284FE6BCE550F /* BrandAssets.xcassets */; };
+		DAB6AE705B8C51AB5332D7DA /* InterventionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A12F6AF313771BC188CA9DD /* InterventionDetailView.swift */; };
+		E1AE68D97BC81AC5DB501B08 /* RunTeamsSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */; };
+		E60434D3BBAD1FE6E3EFF26F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19FE34B4627D92EF53FC001 /* SettingsView.swift */; };
+		EA74232F392845CB5C82C033 /* RunTeamsLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */; };
+		F4EABE34AEC4D32B3FBD4667 /* RunTeamsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A56009354265DD14C064077 /* RunTeamsService.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6F2DB7E69BD7CC60580C4F0E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 81512A51CF82CB4A00885964 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 276DDAA77CD1E61EE95879B7;
+			remoteInfo = RunTeamsMobile;
+		};
+		A74EB757BD4EC3FE956E20CB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 81512A51CF82CB4A00885964 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 80991D51EA4C81D3F27D7508;
+			remoteInfo = RunTeamsLiveActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E5AD5B2829DD8DF9AF9C5A8D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				774FBB44FF8C4EE55D920D2F /* RunTeamsLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReaderView.swift; sourceTree = "<group>"; };
+		2760688219A98EA0563776FD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		3547B21DAB9B55BBE8F6E1B8 /* CompanionSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionSnapshot.swift; sourceTree = "<group>"; };
+		36361B2A07AB29FC41CCDA17 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		382984799D4284FE6BCE550F /* BrandAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BrandAssets.xcassets; sourceTree = "<group>"; };
+		3DF1D20DC72CC862196A049E /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
+		472D2CBA215464A93D79CDF4 /* RunTeamsMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RunTeamsMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B5344ED93D370FB9455E900 /* AppEdition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEdition.swift; sourceTree = "<group>"; };
+		58298DD5ED75838FA198FD21 /* RunTeamsMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsMobileApp.swift; sourceTree = "<group>"; };
+		5F92CF460627368D2A7E74A6 /* UIShowcaseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIShowcaseView.swift; sourceTree = "<group>"; };
+		664F383CF115F60D55F60B9A /* AccountContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountContract.swift; sourceTree = "<group>"; };
+		6A75074ADF9155B6B2BA6462 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsLiveActivityWidget.swift; sourceTree = "<group>"; };
+		6F6F30D891D26BE034479398 /* MobileHostConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileHostConnection.swift; sourceTree = "<group>"; };
+		7A12F6AF313771BC188CA9DD /* InterventionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterventionDetailView.swift; sourceTree = "<group>"; };
+		824A87C83CD19F2BE0F24987 /* MobileDeployment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDeployment.swift; sourceTree = "<group>"; };
+		83FE3AB57B99525092995C03 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsSymbol.swift; sourceTree = "<group>"; };
+		930AF6366E0821EFA38C3780 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		9A56009354265DD14C064077 /* RunTeamsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsService.swift; sourceTree = "<group>"; };
+		9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsActivityAttributes.swift; sourceTree = "<group>"; };
+		9F69FF528470D51636FD8281 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A099ECB86CEE7B7D47F94461 /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
+		A0D10C9259057C881FC6EB92 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B19FE34B4627D92EF53FC001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B8853E3613B1AB04CE844CC7 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B8EC18EF4F49CA7F54CE9CC0 /* PipelineBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineBoardView.swift; sourceTree = "<group>"; };
+		B93F1572571F08835AA0E98A /* RunDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetailView.swift; sourceTree = "<group>"; };
+		BF3E9DC9C1C62228DE796D48 /* LiveActivityPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityPreviewView.swift; sourceTree = "<group>"; };
+		C394CE3935BB49CF83B1E380 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		C3C1CBAB12427EE55628972F /* RunTeamsLocalTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RunTeamsLocalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5DD5BBFA8352AA94D48404A /* BiometricAuthorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricAuthorizer.swift; sourceTree = "<group>"; };
+		D1F86B772FA4DD4865D33535 /* MobileAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileAPI.swift; sourceTree = "<group>"; };
+		DC39484AB76B976BEA59D99D /* RunTeamsLiveActivityViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsLiveActivityViews.swift; sourceTree = "<group>"; };
+		ED9A3D582E9A42BECF5EDD33 /* SecureStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureStore.swift; sourceTree = "<group>"; };
+		F0A6B36A313D006779F4340E /* LiveActivityCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityCrypto.swift; sourceTree = "<group>"; };
+		F418C18F493F2EF46425AE97 /* LocalConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalConnectionTests.swift; sourceTree = "<group>"; };
+		F9082A68A71B6B2BD542BF87 /* RunTeamsLiveActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RunTeamsLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		3BAD949F0FF024044B88B026 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				C394CE3935BB49CF83B1E380 /* ActivityView.swift */,
+				1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */,
+				7A12F6AF313771BC188CA9DD /* InterventionDetailView.swift */,
+				BF3E9DC9C1C62228DE796D48 /* LiveActivityPreviewView.swift */,
+				B8EC18EF4F49CA7F54CE9CC0 /* PipelineBoardView.swift */,
+				B93F1572571F08835AA0E98A /* RunDetailView.swift */,
+				B19FE34B4627D92EF53FC001 /* SettingsView.swift */,
+				5F92CF460627368D2A7E74A6 /* UIShowcaseView.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		3E74C53C88EE115ABAF7A82F /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				F418C18F493F2EF46425AE97 /* LocalConnectionTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		741648CF975C7C9AB1A8EB75 = {
+			isa = PBXGroup;
+			children = (
+				36361B2A07AB29FC41CCDA17 /* Assets.xcassets */,
+				A0D10C9259057C881FC6EB92 /* PrivacyInfo.xcprivacy */,
+				EEE7B132A728BF5D4EE535F3 /* LiveActivityExtension */,
+				C640CC785196511CB2804760 /* Shared */,
+				D8F55D94B1908FD0BCE25FF0 /* Sources */,
+				3E74C53C88EE115ABAF7A82F /* Tests */,
+				8E047EC6F81A9D718221A69A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8E047EC6F81A9D718221A69A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F9082A68A71B6B2BD542BF87 /* RunTeamsLiveActivity.appex */,
+				C3C1CBAB12427EE55628972F /* RunTeamsLocalTests.xctest */,
+				472D2CBA215464A93D79CDF4 /* RunTeamsMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C640CC785196511CB2804760 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				382984799D4284FE6BCE550F /* BrandAssets.xcassets */,
+				F0A6B36A313D006779F4340E /* LiveActivityCrypto.swift */,
+				9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */,
+				DC39484AB76B976BEA59D99D /* RunTeamsLiveActivityViews.swift */,
+				8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D8F55D94B1908FD0BCE25FF0 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				4B5344ED93D370FB9455E900 /* AppEdition.swift */,
+				930AF6366E0821EFA38C3780 /* AppModel.swift */,
+				A099ECB86CEE7B7D47F94461 /* DemoData.swift */,
+				9F69FF528470D51636FD8281 /* DesignSystem.swift */,
+				B8853E3613B1AB04CE844CC7 /* Models.swift */,
+				6A75074ADF9155B6B2BA6462 /* RootView.swift */,
+				58298DD5ED75838FA198FD21 /* RunTeamsMobileApp.swift */,
+				3BAD949F0FF024044B88B026 /* Features */,
+				F0EB519FE9B60E58C7C56ADF /* Services */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		EEE7B132A728BF5D4EE535F3 /* LiveActivityExtension */ = {
+			isa = PBXGroup;
+			children = (
+				2760688219A98EA0563776FD /* Info.plist */,
+				6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */,
+			);
+			path = LiveActivityExtension;
+			sourceTree = "<group>";
+		};
+		F0EB519FE9B60E58C7C56ADF /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				664F383CF115F60D55F60B9A /* AccountContract.swift */,
+				C5DD5BBFA8352AA94D48404A /* BiometricAuthorizer.swift */,
+				3547B21DAB9B55BBE8F6E1B8 /* CompanionSnapshot.swift */,
+				3DF1D20DC72CC862196A049E /* LiveActivityManager.swift */,
+				D1F86B772FA4DD4865D33535 /* MobileAPI.swift */,
+				824A87C83CD19F2BE0F24987 /* MobileDeployment.swift */,
+				6F6F30D891D26BE034479398 /* MobileHostConnection.swift */,
+				83FE3AB57B99525092995C03 /* NotificationManager.swift */,
+				9A56009354265DD14C064077 /* RunTeamsService.swift */,
+				ED9A3D582E9A42BECF5EDD33 /* SecureStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1FA1F9DE7F19E0EE7D084F0C /* RunTeamsLocalTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4F77B0421BE140088744530C /* Build configuration list for PBXNativeTarget "RunTeamsLocalTests" */;
+			buildPhases = (
+				A3CE7E683D4F607484BEEEAB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				96B979E785B0167B9ADCE23A /* PBXTargetDependency */,
+			);
+			name = RunTeamsLocalTests;
+			packageProductDependencies = (
+			);
+			productName = RunTeamsLocalTests;
+			productReference = C3C1CBAB12427EE55628972F /* RunTeamsLocalTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		276DDAA77CD1E61EE95879B7 /* RunTeamsMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 361D66392F34B698EEB67A2A /* Build configuration list for PBXNativeTarget "RunTeamsMobile" */;
+			buildPhases = (
+				4ADE893EA6153CE860C878D4 /* Sources */,
+				DCD3F3DD6E40DFF9B06B755D /* Resources */,
+				E5AD5B2829DD8DF9AF9C5A8D /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9BB3CB6161826EC60CB6478C /* PBXTargetDependency */,
+			);
+			name = RunTeamsMobile;
+			packageProductDependencies = (
+			);
+			productName = RunTeamsMobile;
+			productReference = 472D2CBA215464A93D79CDF4 /* RunTeamsMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+		80991D51EA4C81D3F27D7508 /* RunTeamsLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19A2CC6FF6C4BC06A5CF6E28 /* Build configuration list for PBXNativeTarget "RunTeamsLiveActivity" */;
+			buildPhases = (
+				6FE3DD7C98F21D6486323280 /* Sources */,
+				4084CF378E1D70707C0D1CE8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RunTeamsLiveActivity;
+			packageProductDependencies = (
+			);
+			productName = RunTeamsLiveActivity;
+			productReference = F9082A68A71B6B2BD542BF87 /* RunTeamsLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		81512A51CF82CB4A00885964 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					1FA1F9DE7F19E0EE7D084F0C = {
+						ProvisioningStyle = Automatic;
+					};
+					276DDAA77CD1E61EE95879B7 = {
+						ProvisioningStyle = Automatic;
+					};
+					80991D51EA4C81D3F27D7508 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = B69BD29A36AE21E6CAD4170B /* Build configuration list for PBXProject "RunTeamsMobile" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = 741648CF975C7C9AB1A8EB75;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8E047EC6F81A9D718221A69A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				80991D51EA4C81D3F27D7508 /* RunTeamsLiveActivity */,
+				1FA1F9DE7F19E0EE7D084F0C /* RunTeamsLocalTests */,
+				276DDAA77CD1E61EE95879B7 /* RunTeamsMobile */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4084CF378E1D70707C0D1CE8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A84620C00D67C35563C9514 /* BrandAssets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DCD3F3DD6E40DFF9B06B755D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2180BE35ADE95F381746EC2A /* Assets.xcassets in Resources */,
+				D8EE6CBF337EBE121DD63FFB /* BrandAssets.xcassets in Resources */,
+				690E77A2BF81BBB0313AC458 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4ADE893EA6153CE860C878D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4322F25FC9683A22B7478C1E /* AccountContract.swift in Sources */,
+				4D422E6895A20ECAF265328A /* ActivityView.swift in Sources */,
+				BBCB302626DDB8A486654C57 /* AppEdition.swift in Sources */,
+				64B5EDB621BF81F8B9BDF8BA /* AppModel.swift in Sources */,
+				028DE79AECED088E749B0719 /* BiometricAuthorizer.swift in Sources */,
+				0FD55711045CF6E52414393B /* CompanionSnapshot.swift in Sources */,
+				2CAAA3148375037777018C2C /* DemoData.swift in Sources */,
+				5C6BA50F7DC9280B69598CDD /* DesignSystem.swift in Sources */,
+				00E20A52B7AE479F59236E4B /* DocumentReaderView.swift in Sources */,
+				DAB6AE705B8C51AB5332D7DA /* InterventionDetailView.swift in Sources */,
+				261B6E6F0BC8E6539635484D /* LiveActivityCrypto.swift in Sources */,
+				72031C9F93356BE58B0D0472 /* LiveActivityManager.swift in Sources */,
+				A94B686A34E319E688A97A47 /* LiveActivityPreviewView.swift in Sources */,
+				C3DFC40B63B7B19567967903 /* MobileAPI.swift in Sources */,
+				18839F362354508DA850D775 /* MobileDeployment.swift in Sources */,
+				B202D2F75A672044E033E4B3 /* MobileHostConnection.swift in Sources */,
+				A28FC706E41C2535EC1D1568 /* Models.swift in Sources */,
+				9153A590A835248E3135779D /* NotificationManager.swift in Sources */,
+				58FFE09DBA3A0DCB58055603 /* PipelineBoardView.swift in Sources */,
+				C5884DDAE33CFF4C786A9797 /* RootView.swift in Sources */,
+				0041A4CC670B1DD74A062B07 /* RunDetailView.swift in Sources */,
+				00EC2E429112A641DE914D6D /* RunTeamsActivityAttributes.swift in Sources */,
+				3982C754A529AF18D9079D09 /* RunTeamsLiveActivityViews.swift in Sources */,
+				60CCE9521EC174ABBE107824 /* RunTeamsMobileApp.swift in Sources */,
+				F4EABE34AEC4D32B3FBD4667 /* RunTeamsService.swift in Sources */,
+				E1AE68D97BC81AC5DB501B08 /* RunTeamsSymbol.swift in Sources */,
+				19C382472D468E2F43604ABC /* SecureStore.swift in Sources */,
+				E60434D3BBAD1FE6E3EFF26F /* SettingsView.swift in Sources */,
+				958CE783974FA607123676AF /* UIShowcaseView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6FE3DD7C98F21D6486323280 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE91E2B0D90E37598E26CBBD /* LiveActivityCrypto.swift in Sources */,
+				AE06CF87595C0A82B23EBBD4 /* RunTeamsActivityAttributes.swift in Sources */,
+				5304D1DB5E050554D164271F /* RunTeamsLiveActivityViews.swift in Sources */,
+				EA74232F392845CB5C82C033 /* RunTeamsLiveActivityWidget.swift in Sources */,
+				771AA38F7B598DB374868ADF /* RunTeamsSymbol.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A3CE7E683D4F607484BEEEAB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76AB1B8FEAE96EEDBBBF13A7 /* LocalConnectionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		96B979E785B0167B9ADCE23A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 276DDAA77CD1E61EE95879B7 /* RunTeamsMobile */;
+			targetProxy = 6F2DB7E69BD7CC60580C4F0E /* PBXContainerItemProxy */;
+		};
+		9BB3CB6161826EC60CB6478C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 80991D51EA4C81D3F27D7508 /* RunTeamsLiveActivity */;
+			targetProxy = A74EB757BD4EC3FE956E20CB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0AFEC4129B1E63403C05F602 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Simulator.entitlements;
+				CURRENT_PROJECT_VERSION = 21;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveActivityExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion.liveactivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1D61BF456BFD60ECF7866F7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RunTeamsMobile.app/RunTeamsMobile";
+			};
+			name = Debug;
+		};
+		330FA5BDD4F529457BF8BE9C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Simulator.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 21;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		34C636386EC9D877C0DD6BCC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5282C15C0FD0C4C0A40185C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Simulator.entitlements;
+				CURRENT_PROJECT_VERSION = 21;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveActivityExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion.liveactivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8A1DA0C46FBCD055C38B1E00 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Simulator.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 21;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B1489791AEB118C7CA09FF92 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		BDD11D9AB480E2DCC507515D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.runteams.companion.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RunTeamsMobile.app/RunTeamsMobile";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		19A2CC6FF6C4BC06A5CF6E28 /* Build configuration list for PBXNativeTarget "RunTeamsLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0AFEC4129B1E63403C05F602 /* Debug */,
+				5282C15C0FD0C4C0A40185C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		361D66392F34B698EEB67A2A /* Build configuration list for PBXNativeTarget "RunTeamsMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				330FA5BDD4F529457BF8BE9C /* Debug */,
+				8A1DA0C46FBCD055C38B1E00 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4F77B0421BE140088744530C /* Build configuration list for PBXNativeTarget "RunTeamsLocalTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1D61BF456BFD60ECF7866F7D /* Debug */,
+				BDD11D9AB480E2DCC507515D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B69BD29A36AE21E6CAD4170B /* Build configuration list for PBXProject "RunTeamsMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				34C636386EC9D877C0DD6BCC /* Debug */,
+				B1489791AEB118C7CA09FF92 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 81512A51CF82CB4A00885964 /* Project object */;
+}
