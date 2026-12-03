@@ -153,6 +153,13 @@ actor DemoRunTeamsService: RunTeamsServing {
 protocol MobileWorkspaceServing: Sendable {
     func fetchWorkspaces() async throws -> [MobileWorkspace]
     func fetchEntitlements(workspaceID: String) async throws -> AccountEntitlements?
+    func companionInvitation() async throws -> String?
+    func resetCompanionInvitation() async
+}
+
+extension MobileWorkspaceServing {
+    func companionInvitation() async throws -> String? { nil }
+    func resetCompanionInvitation() async {}
 }
 
 actor RelayMobileService: RunTeamsServing {
@@ -162,6 +169,7 @@ actor RelayMobileService: RunTeamsServing {
     private let workspace: (any MobileWorkspaceServing)?
     private let storageScope: String
     private var organizationID = ""
+    private var linkMutation = UUID()
 
     init(account: AccountIdentity, workspace: (any MobileWorkspaceServing)? = nil,
          storageScope: String = "", session: URLSession = URLSession(configuration: .ephemeral)) {
@@ -191,6 +199,8 @@ actor RelayMobileService: RunTeamsServing {
     func connect(_ code: String) async throws {
         guard organizationID.isEmpty else { throw RunTeamsServiceError.desktopUnavailable }
         let invitation = try CompanionLink.invitation(code)
+        let mutation = UUID()
+        linkMutation = mutation
         let pending = keychainItem + "-pending-" + invitation.link
         let mobile = SecureStore.read(account: pending) ?? CompanionLink.encodeToken(
             SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
@@ -200,12 +210,13 @@ actor RelayMobileService: RunTeamsServing {
         let link = CompanionLink(origin: invitation.origin, link: invitation.link, key: invitation.key, mobile: mobile, pin: invitation.pin)
         let digest = SHA256.hash(data: mobileBytes).map { String(format: "%02x", $0) }.joined()
         _ = try await relay(link, "POST", "claim", bearer: invitation.invite, body: ["mobile_sha256": digest], expected: [204])
-        guard organizationID.isEmpty else { throw RunTeamsServiceError.desktopUnavailable }
+        guard organizationID.isEmpty, mutation == linkMutation else { throw CancellationError() }
         try SecureStore.save(String(decoding: try JSONEncoder().encode(link), as: UTF8.self), account: keychainItem)
         SecureStore.delete(account: pending)
     }
 
     func clearWorkspaceContent() {
+        linkMutation = UUID()
         SecureStore.delete(account: keychainItem)
     }
 
@@ -237,6 +248,19 @@ actor RelayMobileService: RunTeamsServing {
     }
 
     func fetchDashboard() async throws -> DashboardSnapshot {
+        if organizationID.isEmpty, SecureStore.read(account: keychainItem) == nil, let workspace {
+            let mutation = linkMutation
+            if let code = try await workspace.companionInvitation(), mutation == linkMutation,
+               organizationID.isEmpty, SecureStore.read(account: keychainItem) == nil {
+                do {
+                    try await connect(code)
+                    await workspace.resetCompanionInvitation()
+                } catch RunTeamsServiceError.deviceRevoked {
+                    await workspace.resetCompanionInvitation()
+                    throw RunTeamsServiceError.desktopUnavailable
+                }
+            }
+        }
         let link = try currentLink()
         let data = try await relay(link, "GET", "snapshot", expected: [200, 204])
         guard !data.isEmpty else { throw RunTeamsServiceError.snapshotPending }
@@ -342,7 +366,9 @@ actor RelayMobileService: RunTeamsServing {
     }
 
     func revokeDevice() async throws {
+        linkMutation = UUID()
         defer { SecureStore.delete(account: keychainItem) }
+        await workspace?.resetCompanionInvitation()
         guard SecureStore.read(account: keychainItem) != nil else { return }
         _ = try await relay(currentLink(), "DELETE", "device", expected: [204])
     }

@@ -203,13 +203,22 @@ struct RootView: View {
         VStack(spacing: 0) {
             RTEmptyArtwork(illustration: .desktop, width: 224)
                 .padding(.bottom, 26)
-            Text("连接执行任务的电脑")
+            Text(model.isDeviceSession ? "连接执行任务的电脑" : "等待电脑上线")
                 .font(.system(size: 23, weight: .semibold))
                 .foregroundStyle(RTTheme.ink)
                 .padding(.bottom, 9)
             if model.selectedWorkspaceID.isEmpty {
                 if let notice = model.connectionNotice { Text(notice).font(.footnote) }
-                ComputerLinkForm()
+                if model.isDeviceSession {
+                    ComputerLinkForm()
+                } else {
+                    Text("请在官方桌面端登录同一 RunTeams 账号，并保持电脑在线。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    DisclosureGroup("连接公开版桌面") { ComputerLinkForm() }
+                        .padding(.top, 12)
+                }
             } else {
                 Text("请在「我的」里切换到个人空间，连接保存任务的电脑。")
             }

@@ -1,22 +1,28 @@
-"""Disposable desktop for the simulator LAN integration test."""
+"""Disposable desktop for the simulator connection integration test."""
 
+import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import signal
 from pathlib import Path
 import tempfile
+import threading
 from unittest.mock import patch
 
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--relay-url", help="Use a reachable HTTPS relay for the test.")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="runteams-local-qa-") as directory:
         os.environ["RUNTEAMS_DATA"] = directory
         os.environ["RUNTEAMS_AUTOMATION_DISPATCH"] = "0"
-        run(Path(directory))
+        run(Path(directory), relay_url=args.relay_url)
 
 
-def run(root):
+def run(root, *, relay_url=None):
     from runteams_core.application.local_application import LocalApplication
     from runteams_core.pipelines import pipeline_references, source_pipeline_flow
     from runteams_core.storage.repository import utc_now
@@ -29,7 +35,15 @@ def run(root):
                     db.execute("UPDATE tasks SET state='blocked' WHERE id=?", (task,))
                     db.execute("UPDATE workflow_runs SET state='blocked',snapshot_json=? WHERE id=?",
                                (json.dumps(frozen), workflow))
-                value = app.mobile_device.configure("connect", {"can_control": True, "mode": "lan"})
+                settings = {"can_control": True, "mode": "relay" if relay_url else "lan"}
+                if relay_url:
+                    settings["relay_url"] = relay_url
+                value = app.dispatch("POST", "/api/settings/mobile/connect", settings)
+                if relay_url:
+                    saved = app.dispatch("GET", "/api/settings/mobile", {})
+                    if saved["relay_url"] != relay_url.rstrip("/"):
+                        raise RuntimeError("Relay address was not saved")
+                    app.mobile_device.sync()
                 value = {"code": value["code"]}
             elif self.path == "/state":
                 with app.runtime.scope(), DeviceWorkStorage().connect(readonly=True) as db:
@@ -46,6 +60,8 @@ def run(root):
             self.wfile.write(content)
 
     app = LocalApplication(root)
+    stopping = threading.Event()
+    worker = None
     graph = {
         "name": "直连验收",
         "positions": [{"key": "confirm", "kind": "approval", "name": "审批", "prompt": "签发这份报告？"}],
@@ -88,13 +104,24 @@ def run(root):
             patch.object(source_pipeline_flow.work, "work", return_value={}),
             ThreadingHTTPServer(("127.0.0.1", 18793), Handler) as server,
         ):
-            print("RunTeams local test fixture is ready on port 18793", flush=True)
+            if relay_url:
+                worker = threading.Thread(target=app.mobile_device.run, args=(stopping,), daemon=True)
+                worker.start()
+            print("RunTeams connection fixture is ready on port 18793", flush=True)
             server.serve_forever()
     finally:
+        stopping.set()
+        if worker is not None:
+            worker.join()
+            app.mobile_device.configure("disconnect", {})
         app.close()
 
 
 if __name__ == "__main__":
+    def stop(_signal, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
     try:
         main()
     except KeyboardInterrupt:

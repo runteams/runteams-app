@@ -279,7 +279,8 @@ final class AppModel: ObservableObject {
 
     var canAnswerDesktop: Bool {
         if isDeviceSession { return snapshot?.companionAllowsControl == true }
-        return hasMobileAppAccess && selectedWorkspaceID.isEmpty && accountEntitlements?.includes("mobile.control") == true
+        return hasMobileAppAccess && selectedWorkspaceID.isEmpty && snapshot?.companionAllowsControl != false
+            && accountEntitlements?.includes("mobile.control") == true
     }
 
     func hasPendingAnswer(_ token: String) async -> Bool {

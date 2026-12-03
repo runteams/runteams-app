@@ -12,6 +12,16 @@ final class LocalConnectionTests: XCTestCase {
     }
 
     @MainActor
+    private func waitForDesktopTask(_ model: AppModel, until ready: (WorkflowSummary) -> Bool) async throws -> WorkflowSummary {
+        for _ in 0..<24 {
+            if let run = model.snapshot?.workflows.first, ready(run) { return run }
+            try await Task.sleep(for: .milliseconds(500))
+            await model.refreshInBackground()
+        }
+        throw RunTeamsServiceError.snapshotPending
+    }
+
+    @MainActor
     func testLocalDesktopSnapshotAndTwoWayDecisions() async throws {
         let setup = try await fixture("fixture", as: PairingFixture.self)
         let model = AppModel()
@@ -20,7 +30,7 @@ final class LocalConnectionTests: XCTestCase {
 
         let paired = await model.pairWithoutAccount(setup.code)
         XCTAssertTrue(paired, model.commandErrorMessage ?? "")
-        let blocked = try XCTUnwrap(model.snapshot?.workflows.first)
+        let blocked = try await waitForDesktopTask(model) { $0.decision?.kind == "respond" }
         let question = try XCTUnwrap(blocked.decision)
         XCTAssertTrue(model.canAnswerDesktop)
         XCTAssertEqual(question.question, "报告使用哪个范围？")
@@ -30,12 +40,14 @@ final class LocalConnectionTests: XCTestCase {
         let replied = try await fixture("state", as: DesktopState.self)
         XCTAssertEqual(replied.state, "needs_approval")
         XCTAssertEqual(replied.answer, "选择：本周数据")
-        let review = try XCTUnwrap(model.snapshot?.workflows.first?.decision)
+        let approval = try await waitForDesktopTask(model) { $0.decision?.kind == "decide" }
+        let review = try XCTUnwrap(approval.decision)
         XCTAssertEqual(review.question, "签发这份报告？")
         try await model.answerDesktop(.init(workflow: blocked.id, token: review.token,
                                            choice: "approved", response: "", fields: [:]))
         let approved = try await fixture("state", as: DesktopState.self)
         XCTAssertEqual(approved.state, "completed")
-        XCTAssertNil(model.snapshot?.workflows.first?.decision)
+        let finished = try await waitForDesktopTask(model) { $0.decision == nil }
+        XCTAssertEqual(finished.id, blocked.id)
     }
 }
