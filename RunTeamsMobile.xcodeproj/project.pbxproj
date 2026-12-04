@@ -38,6 +38,7 @@
 		C3DFC40B63B7B19567967903 /* MobileAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F86B772FA4DD4865D33535 /* MobileAPI.swift */; };
 		C5884DDAE33CFF4C786A9797 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A75074ADF9155B6B2BA6462 /* RootView.swift */; };
 		D8EE6CBF337EBE121DD63FFB /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 382984799D4284FE6BCE550F /* BrandAssets.xcassets */; };
+		DC92095A11271DB6EF81311A /* LegalDocumentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD3C6C66F44F447E89A9E94 /* LegalDocumentSheet.swift */; };
 		E1AE68D97BC81AC5DB501B08 /* RunTeamsSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */; };
 		E60434D3BBAD1FE6E3EFF26F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19FE34B4627D92EF53FC001 /* SettingsView.swift */; };
 		EA74232F392845CB5C82C033 /* RunTeamsLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */; };
@@ -90,6 +91,7 @@
 		6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsLiveActivityWidget.swift; sourceTree = "<group>"; };
 		824A87C83CD19F2BE0F24987 /* MobileDeployment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDeployment.swift; sourceTree = "<group>"; };
 		83FE3AB57B99525092995C03 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		8CD3C6C66F44F447E89A9E94 /* LegalDocumentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalDocumentSheet.swift; sourceTree = "<group>"; };
 		8F09E7439A96C974C65102F7 /* RunTeamsSymbol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsSymbol.swift; sourceTree = "<group>"; };
 		930AF6366E0821EFA38C3780 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		9A56009354265DD14C064077 /* RunTeamsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsService.swift; sourceTree = "<group>"; };
@@ -118,6 +120,7 @@
 				C394CE3935BB49CF83B1E380 /* ActivityView.swift */,
 				FFC327AB7ABEFA4A7C5124A9 /* ComputerLinkButton.swift */,
 				1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */,
+				8CD3C6C66F44F447E89A9E94 /* LegalDocumentSheet.swift */,
 				B8EC18EF4F49CA7F54CE9CC0 /* PipelineBoardView.swift */,
 				B93F1572571F08835AA0E98A /* RunDetailView.swift */,
 				B19FE34B4627D92EF53FC001 /* SettingsView.swift */,
@@ -341,6 +344,7 @@
 				93348A08649D5EA892320B02 /* ComputerLinkButton.swift in Sources */,
 				5C6BA50F7DC9280B69598CDD /* DesignSystem.swift in Sources */,
 				00E20A52B7AE479F59236E4B /* DocumentReaderView.swift in Sources */,
+				DC92095A11271DB6EF81311A /* LegalDocumentSheet.swift in Sources */,
 				261B6E6F0BC8E6539635484D /* LiveActivityCrypto.swift in Sources */,
 				72031C9F93356BE58B0D0472 /* LiveActivityManager.swift in Sources */,
 				C3DFC40B63B7B19567967903 /* MobileAPI.swift in Sources */,

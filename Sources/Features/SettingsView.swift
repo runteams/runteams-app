@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingLogin = false
+    @State private var legalDocument: LegalDocument?
     let onComputerConnected: () -> Void
 
     var body: some View {
@@ -49,12 +50,8 @@ struct SettingsView: View {
                             settingsLabel("应用版本", icon: "info.circle")
                         }
                     }
-                    Link(destination: URL(string: "https://runteams.ai/privacy")!) {
-                        settingsChevronRow("隐私政策", icon: "hand.raised")
-                    }
-                    Link(destination: URL(string: "https://runteams.ai/terms")!) {
-                        settingsChevronRow("服务条款", icon: "doc.text")
-                    }
+                    legalDocumentRow(.privacy, icon: "hand.raised")
+                    legalDocumentRow(.terms, icon: "doc.text")
                 }
 
                 if model.hasPairedDevice || model.signedInAccount != nil {
@@ -103,6 +100,17 @@ struct SettingsView: View {
         }
         .onChange(of: model.signedInAccount?.id) { _, account in
             if account != nil { showingLogin = false }
+        }
+        .sheet(item: $legalDocument) { document in
+            LegalDocumentSheet(document: document)
+        }
+    }
+
+    private func legalDocumentRow(_ document: LegalDocument, icon: String) -> some View {
+        Button {
+            legalDocument = document
+        } label: {
+            settingsChevronRow(document.title, icon: icon)
         }
     }
 
