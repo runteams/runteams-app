@@ -92,6 +92,7 @@ struct CompanionEnvelope: Decodable {
         var dashboard = snapshot.dashboard(account: account, version: revision)
         dashboard.companionHostID = link.id.replacingOccurrences(of: "-", with: "")
         dashboard.companionAllowsControl = snapshot.canControl
+        dashboard.companionReadRequests = snapshot.readRequests
         return dashboard
     }
 }
@@ -146,6 +147,7 @@ private struct CompanionSnapshot: Decodable {
     let runs: [Run]
     let pipelines: [Pipeline]?
     let canControl: Bool?
+    let readRequests: Bool?
 
     func dashboard(account: AccountIdentity, version: Int64) -> DashboardSnapshot {
         let seen = Date(timeIntervalSince1970: Double(version)/1_000_000)

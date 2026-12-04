@@ -105,6 +105,7 @@ actor RelayMobileService: RunTeamsServing {
     private let storageScope: String
     private var organizationID = ""
     private var linkMutation = UUID()
+    private var readRequestsLinkID: String?
     private var pendingAvatars: [String: Task<Data, Error>] = [:]
     private var activeFileTransfer: String?
 
@@ -183,6 +184,17 @@ actor RelayMobileService: RunTeamsServing {
         }
         let (data, response) = try await session.data(for: request, delegate: MobileNoRedirect(pin: link.pin))
         guard let code = (response as? HTTPURLResponse)?.statusCode else { throw RunTeamsServiceError.invalidResponse }
+        if path.hasPrefix("reads/") {
+            if code == 429 {
+                throw RunTeamsServiceError.server("读取请求较多，请稍后再试。")
+            }
+            if code == 404 {
+                let error = (try? JSONDecoder().decode(RelayFailure.self, from: data))?.error
+                if error == "link_not_found" { throw RunTeamsServiceError.deviceRevoked }
+                if method == "PUT" { throw ReadTransportError.unavailable }
+                throw RunTeamsServiceError.server("读取请求已过期，请重试。")
+            }
+        }
         if code == 404 {
             if path.hasPrefix("files/") {
                 throw RunTeamsServiceError.server("文件下载暂不可用，请确认电脑和中转服务已更新。")
@@ -222,7 +234,14 @@ actor RelayMobileService: RunTeamsServing {
         }
         let snapshot = try response.open(link: link, account: account)
         if response.revision > previous { try SecureStore.save(String(response.revision), account: versionKey) }
+        readRequestsLinkID = snapshot.companionReadRequests == true ? link.id : nil
         return snapshot
+    }
+
+    private enum ReadTransportError: Error { case unavailable }
+
+    private struct RelayFailure: Decodable {
+        let error: String
     }
 
     private struct QueuedAnswer: Codable {
@@ -270,7 +289,9 @@ actor RelayMobileService: RunTeamsServing {
         keychainItem + "-" + link.id + "-decision-" + token
     }
 
-    private func exchange<Answer: Codable>(_ answer: Answer, storageToken: String?) async throws -> DesktopReceipt {
+    private func exchange<Answer: Codable>(
+        _ answer: Answer, storageToken: String?, read: Bool = false
+    ) async throws -> DesktopReceipt {
         let link = try currentLink()
         let storage = storageToken.map { operationStorage(link: link, token: $0) }
         let queued: QueuedAnswer
@@ -279,20 +300,20 @@ actor RelayMobileService: RunTeamsServing {
         } else {
             let op = UUID().uuidString.lowercased()
             let plaintext = try MobileAPI.encoder.encode(Submission(sent: Date().timeIntervalSince1970, answer: answer))
-            let envelope = try link.seal(plaintext, purpose: "operation", object: op)
+            let envelope = try link.seal(plaintext, purpose: read ? "read" : "operation", object: op)
             queued = QueuedAnswer(operation: op, envelope: envelope)
             if let storage {
                 try SecureStore.save(String(decoding: try JSONEncoder().encode(queued), as: UTF8.self), account: storage)
             }
         }
-        let path = "operations/" + queued.operation
+        let path = (read ? "reads/" : "operations/") + queued.operation
         _ = try await relay(link, "PUT", path, body: ["envelope": queued.envelope], expected: [202])
         for _ in 0..<15 {
             guard try currentLink().id == link.id else { throw RunTeamsServiceError.deviceRevoked }
             let data = try await relay(link, "GET", path + "/receipt", expected: [200])
             let status = try JSONDecoder().decode(DecisionStatus.self, from: data)
             if status.state == "finished", let envelope = status.envelope {
-                let reply = try link.open(envelope, purpose: "receipt", object: queued.operation)
+                let reply = try link.open(envelope, purpose: read ? "read-receipt" : "receipt", object: queued.operation)
                 let result = try MobileAPI.decoder.decode(DesktopReceipt.self, from: reply)
                 if let storage { SecureStore.delete(account: storage) }
                 guard try currentLink().id == link.id else { throw RunTeamsServiceError.deviceRevoked }
@@ -305,7 +326,20 @@ actor RelayMobileService: RunTeamsServing {
             }
             try await Task.sleep(for: .seconds(2))
         }
-        throw RunTeamsServiceError.server("仍在等待电脑确认。再次核对会查询同一次提交。")
+        throw RunTeamsServiceError.server(read ? "暂时无法读取任务，请稍后重试。" : "仍在等待电脑确认。再次核对会查询同一次提交。")
+    }
+
+    private func read(_ request: TaskRequest, legacyStorage: String? = nil) async throws -> DesktopReceipt {
+        let link = try currentLink()
+        if readRequestsLinkID == link.id {
+            do {
+                return try await exchange(request, storageToken: nil, read: true)
+            } catch ReadTransportError.unavailable {
+                guard try currentLink().id == link.id else { throw RunTeamsServiceError.deviceRevoked }
+                readRequestsLinkID = nil
+            }
+        }
+        return try await exchange(request, storageToken: legacyStorage)
     }
 
     func readDocument(documentID: String) async throws -> MobileDocumentContent {
@@ -320,14 +354,14 @@ actor RelayMobileService: RunTeamsServing {
                                   target: execution ? String(parts[1].dropFirst("execution-".count)) : documentID,
                                   offset: offset)
         let storage = execution ? nil : "document-" + MobileDeployment.digest(documentID) + "-" + String(offset)
-        let result = try await exchange(request, storageToken: storage)
+        let result = try await read(request, legacyStorage: storage)
         guard let document = result.document else { throw RunTeamsServiceError.invalidResponse }
         return document
     }
 
     func readTaskPanel(workflow: String, before: String? = nil) async throws -> MobileTaskPanel {
         let request = TaskRequest(kind: "task_panel", workflow: workflow, target: before ?? "")
-        let result = try await exchange(request, storageToken: nil)
+        let result = try await read(request)
         guard let panel = result.taskPanel else { throw RunTeamsServiceError.invalidResponse }
         return panel
     }
@@ -351,7 +385,7 @@ actor RelayMobileService: RunTeamsServing {
 
         let request = TaskRequest(kind: "avatar", workflow: reference.workflow, target: digest)
         let pending = Task {
-            let result = try await exchange(request, storageToken: nil)
+            let result = try await read(request)
             guard let avatar = result.avatar, avatar.digest == digest, !avatar.image.isEmpty,
                   avatar.image.count <= Self.avatarLimit, try currentLink().id == link.id else {
                 throw RunTeamsServiceError.invalidResponse
