@@ -147,8 +147,7 @@ struct DesktopTaskControl: Codable, Hashable, Sendable {
 }
 
 enum TaskListState: String, CaseIterable {
-    case attention, blocked, running, ready, paused, interrupted, ended
-    case historical = "superseded"
+    case attention, blocked, running, ready, paused, completed, stopped
 
     init(status: String, hasAction: Bool = false) {
         switch status {
@@ -157,10 +156,9 @@ enum TaskListState: String, CaseIterable {
         case "running": self = .running
         case "queued", "retry_wait", "idle": self = .ready
         case "paused": self = .paused
-        case "interrupted": self = .interrupted
-        case "failed": self = hasAction ? .attention : .ended
-        case "succeeded", "cancelled": self = .ended
-        case "superseded": self = .historical
+        case "interrupted", "failed": self = .blocked
+        case "succeeded": self = .completed
+        case "cancelled": self = .stopped
         default: self = .blocked
         }
     }
@@ -168,13 +166,12 @@ enum TaskListState: String, CaseIterable {
     var title: String {
         switch self {
         case .attention: return "待处理"
-        case .blocked: return "暂时无法继续"
+        case .blocked: return "执行异常"
         case .running: return "运行中"
         case .ready: return "等待开始"
         case .paused: return "已暂停"
-        case .interrupted: return "已中断"
-        case .ended: return "已结束"
-        case .historical: return "历史结果"
+        case .completed: return "正常完成"
+        case .stopped: return "已终止"
         }
     }
 
@@ -183,7 +180,6 @@ enum TaskListState: String, CaseIterable {
         case .attention: return "needs_input"
         case .blocked: return "blocked"
         case .ready: return "queued"
-        case .interrupted: return "interrupted"
         default: return status
         }
     }
@@ -223,10 +219,12 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
         ["queued", "retry_wait", "running"].contains(status)
     }
 
-    var listState: TaskListState {
+    var isDiscardedPipelineTask: Bool { taskPanelAvailable == true && status == "cancelled" }
+
+    var listState: TaskListState? {
+        if isDiscardedPipelineTask { return nil }
         if let desktopListState, let state = TaskListState(rawValue: desktopListState) { return state }
-        if status == "needs_input", taskControl?.action == .continueExecution { return .interrupted }
-        return TaskListState(status: status, hasAction: decision != nil || taskControl?.action == .continueExecution)
+        return TaskListState(status: status, hasAction: decision != nil)
     }
 
     var statusLabel: String {

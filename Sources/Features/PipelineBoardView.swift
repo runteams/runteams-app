@@ -287,10 +287,12 @@ private struct BoardPositionCards: View {
                 .padding(.leading, 4)
         } else {
             ForEach(position.tasks) { card in
-                let state = model.snapshot?.workflows.first { $0.id == card.id }?.listState
-                    ?? TaskListState(status: card.status)
+                let state = card.status == "cancelled" ? nil : (
+                    model.snapshot?.workflows.first { $0.id == card.id }?.listState ?? TaskListState(status: card.status)
+                )
                 RunDetailLink(workflowID: card.id) {
-                    RTTaskRow(status: state.badgeStatus(applyingTo: card.status), statusLabel: state.title, title: card.title,
+                    RTTaskRow(status: state?.badgeStatus(applyingTo: card.status) ?? card.status,
+                              statusLabel: state?.title ?? "", title: card.title, showsStatus: state != nil,
                               project: card.projectName ?? "", summary: card.summary)
                 }
                 .buttonStyle(.plain)

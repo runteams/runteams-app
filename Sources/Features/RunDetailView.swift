@@ -192,6 +192,7 @@ struct RunDetailView: View {
     }
 
     private func showsTaskStatus(_ run: WorkflowSummary) -> Bool {
+        if run.isDiscardedPipelineTask { return false }
         if requestedControl != nil || run.taskControl?.phase != nil || run.taskControl?.action != nil { return true }
         if let hidden = taskPanel?.hidePassiveStatus { return !hidden }
         return run.taskPanelAvailable != true || run.decision?.kind != "respond"

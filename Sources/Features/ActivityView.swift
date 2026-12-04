@@ -6,6 +6,7 @@ struct RTTaskRow: View {
     let status: String
     let statusLabel: String
     let title: String
+    var showsStatus = true
     var isTaskList = false
     var avatar: TaskAvatarReference?
     var pipeline = ""
@@ -28,8 +29,10 @@ struct RTTaskRow: View {
                 titleLine
                 if !summary.isEmpty { descriptionLine }
             }
-            RTTaskTags(status: status, statusLabel: statusLabel, pipeline: pipeline, project: project,
-                       position: position, compact: true)
+            if showsStatus || !pipeline.isEmpty || !project.isEmpty || !position.isEmpty {
+                RTTaskTags(status: status, statusLabel: statusLabel, pipeline: pipeline, project: project,
+                           position: position, compact: true, showsStatus: showsStatus)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -94,7 +97,7 @@ struct ActivityView: View {
             case .all: return "全部"
             case .attention: return "待处理"
             case .running: return "进行中"
-            case .done: return "已结束"
+            case .done: return "已完成"
             }
         }
 
@@ -103,19 +106,19 @@ struct ActivityView: View {
             case .all: return "暂无任务"
             case .attention: return "暂无待处理任务"
             case .running: return "暂无进行中的任务"
-            case .done: return "暂无已结束的任务"
+            case .done: return "暂无已完成的任务"
             }
         }
     }
 
     private var workflows: [WorkflowSummary] { model.snapshot?.workflows ?? [] }
 
-    private func shows(_ state: TaskListState) -> Bool {
+    private func shows(_ state: TaskListState?) -> Bool {
         switch filter {
         case .all: return true
         case .attention: return state == .attention
         case .running: return state == .running || state == .ready
-        case .done: return state == .ended
+        case .done: return state == .completed
         }
     }
 
@@ -139,12 +142,15 @@ struct ActivityView: View {
     private var taskList: some View {
         ScrollView {
             LazyVStack(spacing: 9) {
-                ForEach(TaskListState.allCases.filter(shows), id: \.self) { state in
+                ForEach(TaskListState.allCases.filter { shows($0) }, id: \.self) { state in
                     let runs = workflows.filter { $0.listState == state }
                     if !runs.isEmpty {
                         if filter == .all || filter == .running { RTSectionLabel(text: state.title) }
                         runRows(runs, state: state)
                     }
+                }
+                if filter == .all {
+                    runRows(workflows.filter { $0.listState == nil }, state: nil)
                 }
             }
             .padding(.horizontal, 22)
@@ -152,13 +158,14 @@ struct ActivityView: View {
         }
     }
 
-    private func runRows(_ runs: [WorkflowSummary], state: TaskListState) -> some View {
+    private func runRows(_ runs: [WorkflowSummary], state: TaskListState?) -> some View {
         ForEach(runs) { run in
             RunDetailLink(workflowID: run.id) {
                 RTTaskRow(
-                    status: state.badgeStatus(applyingTo: run.status),
-                    statusLabel: state.title,
+                    status: state?.badgeStatus(applyingTo: run.status) ?? run.status,
+                    statusLabel: state?.title ?? "",
                     title: run.taskTitle,
+                    showsStatus: state != nil,
                     isTaskList: true,
                     avatar: run.primaryAvatar,
                     pipeline: run.pipelineName,
