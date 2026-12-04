@@ -11,10 +11,9 @@ enum AccountAuthState: Equatable {
 final class AppModel: ObservableObject {
     @Published private(set) var snapshot: DashboardSnapshot?
     @Published private(set) var isLoading = false
+    @Published private(set) var loginErrorMessage: String?
     @Published var errorMessage: String?
     @Published var commandErrorMessage: String?
-    @Published var confirmationMessage: String?
-    @Published private(set) var isDemoMode: Bool
     @Published private(set) var authState: AccountAuthState = .restoring
     @Published private(set) var isAuthenticating = false
     @Published private(set) var connectionNotice: String?
@@ -23,8 +22,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var workspaceAccessEnded = false
     @Published private(set) var selectedWorkspaceID = ""
     private var workspaceRequestID = UUID()
-    @Published private(set) var availableHosts: [MobileHostConnection] = []
-    @Published private(set) var selectedHostID: String?
     @Published private(set) var accountEntitlements: AccountEntitlements?
     @Published private(set) var isCheckingEntitlements = false
 
@@ -40,7 +37,6 @@ final class AppModel: ObservableObject {
     private var lastEntitlementRead = Date.distantPast
     private var entitlementRequestID = UUID()
     private let usesInjectedService: Bool
-    private static let demoKey = "runteams.mobile.demo"
     private static let deviceSessionKey = "runteams.mobile.device-session"
     private static let deviceAccount = AccountIdentity(id: "paired-device", email: "", name: "已配对设备", plan: "")
 
@@ -54,30 +50,19 @@ final class AppModel: ObservableObject {
         self.usesInjectedService = service != nil
         if let service {
             self.service = service
-            self.isDemoMode = service is DemoRunTeamsService
             return
         }
 
         self.service = SignedOutRunTeamsService()
-        self.isDemoMode = false
-    }
-
-    var canControl: Bool {
-        guard !isCheckingEntitlements else { return false }
-        guard hasMobileAppAccess, service.supportsControl else { return false }
-        guard let entitlements = accountEntitlements else {
-            return isDemoMode || usesInjectedService
-        }
-        return entitlements.includes("mobile.control")
     }
 
     var hasMobileAppAccess: Bool {
-        if isDemoMode || usesInjectedService || isDeviceSession { return true }
+        if usesInjectedService || isDeviceSession { return true }
         return accountEntitlements?.includes("mobile.view") == true
     }
 
     var isMobileAccessPending: Bool {
-        signedInAccount != nil && !isDemoMode && !usesInjectedService && !isDeviceSession && accountEntitlements == nil
+        signedInAccount != nil && !usesInjectedService && !isDeviceSession && accountEntitlements == nil
     }
 
     var lacksWorkspaceReadAccess: Bool {
@@ -88,7 +73,7 @@ final class AppModel: ObservableObject {
         guard hasMobileAppAccess else { return false }
         if isDeviceSession { return snapshot?.companionHostID != nil }
         guard let entitlements = accountEntitlements else {
-            return isDemoMode || usesInjectedService
+            return usesInjectedService
         }
         return (service.supportsControl || snapshot?.companionHostID != nil) && entitlements.includes("mobile.live_activity")
     }
@@ -99,6 +84,23 @@ final class AppModel: ObservableObject {
     }
 
     var isDeviceSession: Bool { signedInAccount == Self.deviceAccount }
+
+    var canLogIn: Bool {
+        guard authService != nil else { return false }
+        switch authState {
+        case .signedOut, .codeSent: return true
+        case .restoring, .signedIn: return false
+        }
+    }
+
+    var canScanComputer: Bool {
+        guard !isAuthenticating, selectedWorkspaceID.isEmpty else { return false }
+        switch authState {
+        case .signedOut: return true
+        case .signedIn: return hasMobileAppAccess
+        case .restoring, .codeSent: return false
+        }
+    }
 
     func load(reportErrors: Bool = true) async {
         guard hasMobileAppAccess else { return }
@@ -115,10 +117,6 @@ final class AppModel: ObservableObject {
             let fetched = try await service.fetchDashboard()
             guard actor == signedInAccount?.id, workspace == workspaceRequestID, hasMobileAppAccess else { return }
             snapshot = fetched
-            availableHosts = await service.hostConnections()
-            if selectedHostID == nil || !availableHosts.contains(where: { $0.hostId == selectedHostID }) {
-                selectedHostID = availableHosts.first?.hostId
-            }
             errorMessage = nil
             connectionNotice = nil
             isWaitingForDesktop = false
@@ -128,8 +126,6 @@ final class AppModel: ObservableObject {
             await service.clearWorkspaceContent()
             LiveActivityKeyStore.clearAll()
             snapshot = nil
-            availableHosts = []
-            selectedHostID = nil
             isWaitingForDesktop = true
             connectionNotice = RunTeamsServiceError.deviceRevoked.localizedDescription
             errorMessage = nil
@@ -140,15 +136,10 @@ final class AppModel: ObservableObject {
             lastEntitlementRead = .distantPast
             connectionNotice = "请重新确认账号及移动端权益。"
         } catch RunTeamsServiceError.desktopUnavailable {
-            availableHosts = await service.hostConnections()
             errorMessage = nil
             connectionNotice = nil
             isWaitingForDesktop = true
         } catch RunTeamsServiceError.snapshotPending {
-            availableHosts = await service.hostConnections()
-            if selectedHostID == nil {
-                selectedHostID = availableHosts.first?.hostId
-            }
             errorMessage = nil
             connectionNotice = nil
             isWaitingForDesktop = true
@@ -167,7 +158,6 @@ final class AppModel: ObservableObject {
     }
 
     func refreshInBackground() async {
-        guard !isDemoMode else { return }
         guard await refreshAccountEntitlements(force: false), hasMobileAppAccess else { return }
         await load(reportErrors: false)
     }
@@ -176,7 +166,7 @@ final class AppModel: ObservableObject {
         guard authState == .restoring, !isAuthenticating else { return }
         isAuthenticating = true
         defer { isAuthenticating = false }
-        if !AppEdition.requiresAccount && !usesInjectedService && UserDefaults.standard.bool(forKey: Self.deviceSessionKey) {
+        if !usesInjectedService && UserDefaults.standard.bool(forKey: Self.deviceSessionKey) {
             service = RelayMobileService(account: Self.deviceAccount)
             authState = .signedIn(Self.deviceAccount)
             await load()
@@ -185,13 +175,11 @@ final class AppModel: ObservableObject {
         guard let authService else { authState = .signedOut; return }
         do {
             if let account = try await authService.restoreSession() {
-                try activateService(for: account)
+                activateService(for: account)
                 authState = .signedIn(account)
                 connectionNotice = nil
                 errorMessage = nil
-                if isDemoMode {
-                    await load()
-                } else if await refreshAccountEntitlements(), hasMobileAppAccess {
+                if await refreshAccountEntitlements(), hasMobileAppAccess {
                     await load()
                     await syncPendingLiveActivityTokens()
                 }
@@ -203,51 +191,52 @@ final class AppModel: ObservableObject {
             // condition that should send the user back to login. Network startup
             // failures must keep the durable Keychain session and retry in place.
             authState = .restoring
-            connectionNotice = "暂时无法连接登录服务，正在自动重试。"
+            connectionNotice = "暂时无法连接登录服务。"
             errorMessage = nil
         }
     }
 
     func requestLoginCode(email: String) async -> Bool {
-        guard let authService else { return false }
+        guard let authService, canLogIn, !isAuthenticating else { return false }
+        loginErrorMessage = nil
         isAuthenticating = true
         defer { isAuthenticating = false }
         do {
             let normalizedEmail = try await authService.requestOTP(email: email)
             authState = .codeSent(email: normalizedEmail)
-            errorMessage = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            loginErrorMessage = error.localizedDescription
             return false
         }
     }
 
     func verifyLoginCode(_ code: String) async -> Bool {
-        guard case .codeSent(let email) = authState, let authService else { return false }
+        guard case .codeSent(let email) = authState, let authService, !isAuthenticating else { return false }
+        loginErrorMessage = nil
         isAuthenticating = true
         defer { isAuthenticating = false }
         do {
             let account = try await authService.verifyOTP(email: email, code: code)
-            try activateService(for: account, reconnectDevice: true)
+            activateService(for: account)
             authState = .signedIn(account)
-            errorMessage = nil
-            if isDemoMode {
-                await load()
-            } else if await refreshAccountEntitlements(), hasMobileAppAccess {
+            if await refreshAccountEntitlements(), hasMobileAppAccess {
                 await load()
                 await syncPendingPushToken()
                 await syncPendingLiveActivityTokens()
             }
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            loginErrorMessage = error.localizedDescription
             return false
         }
     }
 
+    func clearLoginError() { loginErrorMessage = nil }
+
     func changeLoginEmail() {
-        guard !isAuthenticating else { return }
+        guard case .codeSent = authState, !isAuthenticating else { return }
+        loginErrorMessage = nil
         authState = .signedOut
     }
 
@@ -263,21 +252,18 @@ final class AppModel: ObservableObject {
         pendingPushToken = nil
         registeredPushToken = nil
         lastPushAttempt = .distantPast
-        isDemoMode = false
-        UserDefaults.standard.removeObject(forKey: Self.demoKey)
-        commandErrorMessage = nil; confirmationMessage = nil
+        commandErrorMessage = nil
         snapshot = nil
         availableWorkspaces = []; workspaceAccessEnded = false; selectedWorkspaceID = ""; workspaceRequestID = UUID()
         entitlementRequestID = UUID()
         accountEntitlements = nil
-        availableHosts = []
-        selectedHostID = nil
         isWaitingForDesktop = false
         authState = .signedOut
         isAuthenticating = false
     }
 
     var canAnswerDesktop: Bool {
+        if usesInjectedService { return service.supportsControl }
         if isDeviceSession { return snapshot?.companionAllowsControl == true }
         return hasMobileAppAccess && selectedWorkspaceID.isEmpty && snapshot?.companionAllowsControl != false
             && accountEntitlements?.includes("mobile.control") == true
@@ -296,48 +282,29 @@ final class AppModel: ObservableObject {
         await refreshInBackground()
     }
 
-    func perform(intervention: Intervention, action: InterventionAction, response: String? = nil) async -> Bool {
-        commandErrorMessage = nil
+    func controlTask(_ action: DesktopTaskControl.Action, run: WorkflowSummary) async throws {
         let scope = workspaceRequestID
-        do {
-            guard await refreshAccountEntitlements(), canControl else { return false }
-            try await service.perform(interventionID: intervention.id, actionID: action.id, response: response)
-            guard scope == workspaceRequestID else { return false }
-            confirmationMessage = "已处理“\(intervention.taskTitle)”"
-            Task { await refreshSnapshotAfterCommand() }
-            return true
-        } catch {
-            guard scope == workspaceRequestID else { return false }
-            commandErrorMessage = error.localizedDescription
-            errorMessage = error.localizedDescription
-            return false
+        guard canAnswerDesktop, let control = run.taskControl, control.action == action,
+              let token = control.token, snapshot?.workflows.first(where: { $0.id == run.id })?.taskControl == control else {
+            throw RunTeamsServiceError.nativeProgressUnavailable
         }
-    }
-
-    func control(run: WorkflowSummary, action: WorkflowControlAction) async -> Bool {
-        commandErrorMessage = nil
-        let scope = workspaceRequestID
-        do {
-            if let desktop = service as? RelayMobileService {
-                guard canAnswerDesktop, let token = run.stopToken else { throw RunTeamsServiceError.unauthorized }
-                try await desktop.stop(workflow: run.id, token: token)
-            } else {
-                guard canControl else { throw RunTeamsServiceError.unauthorized }
-                try await service.control(workflowID: run.id, action: action)
-            }
-            guard scope == workspaceRequestID else { return false }
-            confirmationMessage = "任务已终止"
-            Task { await refreshSnapshotAfterCommand() }
-            return true
-        } catch {
-            guard scope == workspaceRequestID else { return false }
-            commandErrorMessage = error.localizedDescription
-            errorMessage = error.localizedDescription
-            return false
-        }
+        try await service.controlTask(action, workflow: run.id, token: token)
+        guard scope == workspaceRequestID else { throw CancellationError() }
+        await refreshSnapshotAfterCommand()
     }
 
     /// 审批要能读到在批什么：正文按需取，不进快照同步。
+    func readTaskAvatar(_ reference: TaskAvatarReference) async -> Data? {
+        guard hasMobileAppAccess, let desktop = service as? RelayMobileService else { return nil }
+        let host = snapshot?.companionHostID
+        let workspace = workspaceRequestID
+        let account = signedInAccount?.id
+        let image = try? await desktop.readAvatar(reference)
+        guard host == snapshot?.companionHostID, workspace == workspaceRequestID,
+              account == signedInAccount?.id, hasMobileAppAccess else { return nil }
+        return image
+    }
+
     func readDocument(_ document: TaskDocument, offset: Int = 0) async throws -> MobileDocumentContent {
         let scope = workspaceRequestID
         let content: MobileDocumentContent
@@ -350,6 +317,26 @@ final class AppModel: ObservableObject {
         return content
     }
 
+    func listTaskFiles(workflow: String, before: String?) async throws -> (items: [TaskDocument], hasMore: Bool) {
+        guard hasMobileAppAccess, let desktop = service as? RelayMobileService else {
+            throw RunTeamsServiceError.desktopUnavailable
+        }
+        let scope = workspaceRequestID
+        let result = try await desktop.listTaskFiles(workflow: workflow, before: before)
+        guard scope == workspaceRequestID, hasMobileAppAccess else { throw RunTeamsServiceError.deviceRevoked }
+        return result
+    }
+
+    func downloadTaskFile(_ document: TaskDocument, progress: @escaping @Sendable (Int, Int) async -> Void) async throws -> DownloadedTaskFile {
+        guard hasMobileAppAccess, let desktop = service as? RelayMobileService else {
+            throw RunTeamsServiceError.desktopUnavailable
+        }
+        let scope = workspaceRequestID
+        let result = try await desktop.downloadTaskFile(document, progress: progress)
+        guard scope == workspaceRequestID, hasMobileAppAccess else { throw RunTeamsServiceError.deviceRevoked }
+        return result
+    }
+
     private func refreshSnapshotAfterCommand() async {
         let scope=workspaceRequestID
         guard let refreshed = try? await service.fetchDashboard() else { return }
@@ -357,13 +344,6 @@ final class AppModel: ObservableObject {
         if refreshed.snapshotVersion >= (snapshot?.snapshotVersion ?? .min) {
             snapshot = refreshed
         }
-    }
-
-    func useDemoMode() async {
-        service = DemoRunTeamsService()
-        isDemoMode = true
-        UserDefaults.standard.set(true, forKey: Self.demoKey)
-        await load()
     }
 
     func updatePushToken(_ token: String, environment: String) async {
@@ -394,7 +374,7 @@ final class AppModel: ObservableObject {
     }
 
     func acknowledgeLiveActivities() async {
-        guard !isDemoMode, hasMobileAppAccess, snapshot != nil else { return }
+        guard hasMobileAppAccess, snapshot != nil else { return }
         try? await service.acknowledgeLiveActivities()
     }
 
@@ -403,9 +383,9 @@ final class AppModel: ObservableObject {
     }
 
     func selectWorkspace(_ id: String) async {
-        commandErrorMessage = nil; confirmationMessage = nil
+        commandErrorMessage = nil
         workspaceRequestID = UUID(); entitlementRequestID = UUID()
-        snapshot = nil; accountEntitlements = nil; availableHosts = []; selectedHostID = nil
+        snapshot = nil; accountEntitlements = nil
         do {
             try await service.selectWorkspace(id)
             selectedWorkspaceID = id
@@ -414,11 +394,11 @@ final class AppModel: ObservableObject {
         } catch { connectionNotice = error.localizedDescription }
     }
 
-    func connectComputer(_ code: String) async -> Bool {
+    func connectComputer(_ qrPayload: String) async -> Bool {
         let scope = workspaceRequestID
         guard hasMobileAppAccess, let mobile = service as? RelayMobileService else { return false }
         do {
-            try await mobile.connect(code)
+            try await mobile.connect(qrPayload)
             guard scope == workspaceRequestID else { return false }
             snapshot = nil
             registeredPushToken = nil
@@ -434,13 +414,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func pairWithoutAccount(_ code: String) async -> Bool {
-        guard !AppEdition.requiresAccount, authState == .signedOut, !isAuthenticating else { return false }
+    func pairWithoutAccount(_ qrPayload: String) async -> Bool {
+        guard authState == .signedOut, !isAuthenticating else { return false }
+        loginErrorMessage = nil
+        commandErrorMessage = nil
         isAuthenticating = true
         defer { isAuthenticating = false }
         let client = RelayMobileService(account: Self.deviceAccount)
         do {
-            try await client.connect(code)
+            try await client.connect(qrPayload)
             service = client
             UserDefaults.standard.set(true, forKey: Self.deviceSessionKey)
             authState = .signedIn(Self.deviceAccount)
@@ -452,14 +434,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func selectHost(_ hostID: String) async {
-        await service.selectHost(hostID)
-        selectedHostID = hostID
-        await load()
-    }
-
     private func syncPendingPushToken() async {
-        guard !isDemoMode, hasMobileAppAccess, snapshot != nil, selectedWorkspaceID.isEmpty,
+        guard hasMobileAppAccess, snapshot != nil, selectedWorkspaceID.isEmpty,
               let pendingPushToken else { return }
         let tokenID = pendingPushToken.environment + "|" + pendingPushToken.token
         let scope = workspaceRequestID
@@ -477,7 +453,7 @@ final class AppModel: ObservableObject {
     }
 
     private func syncPendingLiveActivityTokens() async {
-        guard !isDemoMode, hasMobileAppAccess else { return }
+        guard hasMobileAppAccess else { return }
         if let pendingPushToStartToken {
             do {
                 try await service.registerLiveActivityPushToStartToken(
@@ -505,23 +481,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func activateService(for account: AccountIdentity, reconnectDevice: Bool = false) throws {
+    private func activateService(for account: AccountIdentity) {
         guard !usesInjectedService else { return }
-        #if DEBUG
-        if account.id == "local-debug-user" {
-            service = DemoRunTeamsService()
-            isDemoMode = true
-            return
-        }
-        #endif
         service = accountService(account, authService)
-        isDemoMode = false
-        UserDefaults.standard.set(false, forKey: Self.demoKey)
     }
 
     @discardableResult
     func refreshAccountEntitlements(force: Bool = true) async -> Bool {
-        guard !isDemoMode, !usesInjectedService, !isDeviceSession else { return true }
+        guard !usesInjectedService, !isDeviceSession else { return true }
         if !force && accountEntitlements != nil && Date().timeIntervalSince(lastEntitlementRead) < 45 { return true }
         let actor = signedInAccount?.id
         let requestID = UUID()
@@ -543,8 +510,6 @@ final class AppModel: ObservableObject {
             if !hasMobileAppAccess {
                 await service.clearWorkspaceContent()
                 snapshot = nil
-                availableHosts = []
-                selectedHostID = nil
             }
             return accountEntitlements != nil
         } catch is CancellationError {
@@ -555,7 +520,7 @@ final class AppModel: ObservableObject {
             guard actor == signedInAccount?.id, entitlementRequestID == requestID else { return false }
             connectionNotice = workspaceAccessEnded ? "组织访问已结束，请切换工作区。" : "暂时无法确认账号权益，请稍后重试。"
             accountEntitlements = nil
-            snapshot = nil; availableHosts = []; selectedHostID = nil
+            snapshot = nil
             await service.clearWorkspaceContent()
             errorMessage = nil
             return false

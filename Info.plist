@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>NSCameraUsageDescription</key>
 	<string>扫描电脑上的 RunTeams 配对二维码。</string>
 	<key>RunTeamsPushEnvironment</key>
@@ -33,8 +35,6 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSFaceIDUsageDescription</key>
-	<string>用于确认批准、终止等会影响远程智能体团队的操作。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接已配对的电脑，同步任务进展和提交回复或审批。</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

@@ -149,7 +149,7 @@ final class RunTeamsAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
             completionHandler(.noData)
             return
         }
-        guard route.kind == "update", !model.isDemoMode else {
+        guard route.kind == "update" else {
             completionHandler(.noData)
             return
         }
@@ -161,10 +161,6 @@ final class RunTeamsAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
         _ application: UIApplication,
         performFetchWithCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
-        guard !model.isDemoMode else {
-            completionHandler(.noData)
-            return
-        }
         refreshCompanion(completionHandler)
     }
 
@@ -235,11 +231,6 @@ final class NotificationManager: ObservableObject {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
         await refresh()
         registerForRemoteNotificationsIfAuthorized()
-    }
-
-    func openSystemNotificationSettings() {
-        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
-        UIApplication.shared.open(url)
     }
 
     func activate() async {

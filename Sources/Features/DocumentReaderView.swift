@@ -1,37 +1,103 @@
 import SwiftUI
+import ImageIO
+import PDFKit
+import QuickLook
+import UniformTypeIdentifiers
 
-/// 审批要能读到在批什么。
-/// 正文不进快照同步，点开时才通过一条签名指令按需取回；手机上只读、可批注，不做编辑与导出。
-struct TaskDocumentSection: View {
-    let documents: [TaskDocument]
-    @Binding var opened: TaskDocument?
+private extension TaskDocument {
+    var fileType: UTType? {
+        let ext = fileExtension ?? (name as NSString).pathExtension
+        return ext.isEmpty ? nil : UTType(filenameExtension: ext)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("交付产物 \(documents.count)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(RTTheme.ink2)
-                .accessibilityAddTraits(.isHeader)
-            TaskDocumentList(documents: documents, opened: $opened)
-        }
+    var fileIcon: String {
+        if fileType?.conforms(to: .image) == true { return "photo" }
+        if fileType?.conforms(to: .pdf) == true || readable { return "doc.text" }
+        if fileType?.conforms(to: .archive) == true { return "archivebox" }
+        return "doc"
     }
 }
 
 struct TaskDocumentList: View {
+    @EnvironmentObject private var model: AppModel
     let documents: [TaskDocument]
+    let count: Int
+    let workflow: String
     @Binding var opened: TaskDocument?
+    @State private var additional: [TaskDocument] = []
+    @State private var hasMore: Bool?
+    @State private var catalogGeneration = UUID()
+    @State private var showingAllLoaded = false
+    @State private var loading = false
+    @State private var loadError: String?
 
     var body: some View {
-        VStack(spacing: 2) {
-            ForEach(documents) { document in
-                Button {
-                    opened = document
-                } label: {
-                    TaskDocumentRow(document: document)
+        let all = documents + additional
+        let hasPreview = !showingAllLoaded && all.count > 3
+        let visible = hasPreview ? Array(all.prefix(3)) : all
+        let canLoadMore = documents.first?.downloadable != nil && (hasMore ?? (all.count < count))
+        VStack(alignment: .leading, spacing: 7) {
+            VStack(spacing: 0) {
+                ForEach(visible) { document in
+                    if document.id != visible.first?.id {
+                        Divider()
+                            .overlay(RTTheme.line)
+                            .padding(.leading, 60)
+                            .padding(.trailing, 10)
+                    }
+                    Button {
+                        opened = document
+                    } label: {
+                        TaskDocumentRow(document: document)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!document.readable && document.downloadable != true)
                 }
-                .buttonStyle(.plain)
-                .disabled(!document.readable)
             }
+            .background(RTTheme.card, in: RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(RTTheme.line))
+            if hasPreview || canLoadMore {
+                Button {
+                    showingAllLoaded = true
+                    if !hasPreview { Task { await loadMore(before: all.last?.id) } }
+                } label: {
+                    if loading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("更多交付物", systemImage: "chevron.down")
+                    }
+                }
+                .font(.footnote.weight(.medium))
+                .tint(RTTheme.ink2)
+                .disabled(loading)
+                .padding(.vertical, 6)
+            }
+            if let loadError {
+                Text(loadError).font(.footnote).foregroundStyle(RTTheme.sub)
+            }
+        }
+        .onChange(of: documents.map(\.id)) {
+            additional = []
+            hasMore = nil
+            catalogGeneration = UUID()
+            loadError = nil
+        }
+    }
+
+    private func loadMore(before: String?) async {
+        let generation = catalogGeneration
+        loading = true
+        defer { loading = false }
+        do {
+            let page = try await model.listTaskFiles(workflow: workflow, before: before)
+            guard generation == catalogGeneration else { return }
+            let seen = Set((documents + additional).map(\.id))
+            additional.append(contentsOf: page.items.filter { !seen.contains($0.id) })
+            hasMore = page.hasMore
+            loadError = nil
+        } catch {
+            guard generation == catalogGeneration else { return }
+            loadError = error.localizedDescription
         }
     }
 }
@@ -41,31 +107,35 @@ private struct TaskDocumentRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: document.readable ? "doc.text" : "shippingbox")
+            Image(systemName: document.fileIcon)
                 .font(.system(size: 17, weight: .regular))
                 .foregroundStyle(RTTheme.ink2)
                 .frame(width: 38, height: 38)
-                .background(RTTheme.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(RTTheme.sectionHeader, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(document.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(RTTheme.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(document.readable ? document.detailLabel : "\(document.detailLabel)，只能在电脑上打开")
-                    .font(.caption)
-                    .foregroundStyle(RTTheme.sub)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                if !document.readable && document.downloadable != true {
+                    Text("在电脑上打开")
+                        .font(.caption)
+                        .foregroundStyle(RTTheme.ink2)
+                } else if document.downloadable == true && document.size > 0 {
+                    Text(document.sizeLabel)
+                        .font(.caption2)
+                        .foregroundStyle(RTTheme.ink2)
+                }
             }
             Spacer(minLength: 8)
-            if document.readable {
+            if document.readable || document.downloadable == true {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(RTTheme.faint)
+                    .foregroundStyle(RTTheme.sub)
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
@@ -79,40 +149,146 @@ struct DocumentReaderView: View {
     @State private var content: MobileDocumentContent?
     @State private var loadError: String?
     @State private var loadingMore = false
+    @State private var showingFile = false
+    @State private var download: Task<Void, Never>?
+    @State private var downloaded: DownloadedTaskFile?
+    @State private var downloadError: String?
+    @State private var bytesReceived = 0
+    @State private var transferSize: Int?
+    @State private var paused = false
+
+    private var automaticallyPreviews: Bool {
+        document.fileType?.conforms(to: .image) == true || document.fileType?.conforms(to: .pdf) == true
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let content {
+                if showingFile || !document.readable {
+                    fileContent
+                } else if let content {
                     loaded(content)
-                } else if let loadError {
-                    failure(loadError)
+                } else if loadError != nil {
+                    failureView
                 } else {
-                    ProgressView("正在从电脑取这份文档…")
-                        .font(.system(size: 13))
-                        .foregroundStyle(RTTheme.sub)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    loadingView
                 }
             }
-            .background(RTTheme.canvas)
-            .navigationTitle(document.name)
+            .background(RTTheme.page)
+            .navigationTitle(downloaded?.name ?? document.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if document.downloadable == true && !showingFile && document.readable {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("下载原件", systemImage: "arrow.down.to.line") { startDownload() }
+                            .labelStyle(.iconOnly)
+                    }
+                }
+                if let downloaded, automaticallyPreviews {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ShareLink(item: downloaded.url) {
+                            Label("分享或存储文件", systemImage: "square.and.arrow.up")
+                                .labelStyle(.iconOnly)
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
                 }
             }
         }
-        .task { await load() }
+        .task {
+            if document.readable {
+                await load()
+            } else if document.downloadable == true && automaticallyPreviews {
+                startDownload()
+            }
+        }
+        .onDisappear { download?.cancel() }
+    }
+
+    @ViewBuilder
+    private var fileContent: some View {
+        if let downloaded, document.fileType?.conforms(to: .pdf) == true, let pdf = PDFDocument(url: downloaded.url) {
+            TaskPDFPreview(document: pdf)
+        } else if let downloaded, document.fileType?.conforms(to: .image) == true,
+                  let image = taskPreviewImage(downloaded.url) {
+            TaskImagePreview(image: image)
+        } else if let downloaded, document.fileType?.conforms(to: .image) == true,
+                  QLPreviewController.canPreview(downloaded.url as NSURL) {
+            TaskFilePreview(url: downloaded.url)
+        } else {
+            RTCenteredState {
+                VStack(spacing: 14) {
+                    Image(systemName: document.fileIcon)
+                        .font(.system(size: 38, weight: .regular))
+                        .foregroundStyle(RTTheme.ink2)
+                    if let downloaded {
+                        ShareLink(item: downloaded.url) {
+                            Label("分享或存储文件", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(RTActionStyle(kind: .primary))
+                    } else if download != nil {
+                        downloadProgress
+                        Button("暂停下载") { download?.cancel() }.foregroundStyle(RTTheme.ink2)
+                    } else {
+                        if let downloadError {
+                            Text(downloadError).font(.footnote).foregroundStyle(RTTheme.sub)
+                                .multilineTextAlignment(.center)
+                        }
+                        Button(paused || bytesReceived > 0 ? "继续下载" : "下载原件") { startDownload() }
+                            .buttonStyle(RTActionStyle(kind: .primary))
+                    }
+                }
+                .frame(maxWidth: 300)
+                .padding(.horizontal, 18)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var downloadProgress: some View {
+        if let size = transferSize, size > 0 {
+            ProgressView(value: Double(bytesReceived), total: Double(size)) {
+                Text("正在下载").font(.footnote)
+            } currentValueLabel: {
+                Text(ByteCountFormatter.string(fromByteCount: Int64(bytesReceived), countStyle: .file)
+                     + " / " + ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                    .font(.caption.monospacedDigit()).foregroundStyle(RTTheme.sub)
+            }
+            .tint(RTTheme.ink)
+        } else {
+            ProgressView("正在连接电脑").font(.footnote).foregroundStyle(RTTheme.sub)
+        }
+    }
+
+    private func startDownload() {
+        guard download == nil else { return }
+        showingFile = true
+        paused = false
+        downloadError = nil
+        download = Task {
+            defer { download = nil }
+            do {
+                downloaded = try await model.downloadTaskFile(document) { received, total in
+                    await MainActor.run {
+                        bytesReceived = received
+                        transferSize = total
+                    }
+                }
+            } catch {
+                if Task.isCancelled {
+                    paused = true
+                } else {
+                    downloadError = error.localizedDescription
+                }
+            }
+        }
     }
 
     private func loaded(_ content: MobileDocumentContent) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(document.detailLabel)
-                    .font(RTFont.mono(11))
-                    .foregroundStyle(RTTheme.sub)
-
                 if content.truncated, !content.message.isEmpty {
                     HStack(spacing: 7) {
                         Image(systemName: "exclamationmark.circle").font(.system(size: 12))
@@ -138,21 +314,24 @@ struct DocumentReaderView: View {
                     if let loadError { Text(loadError).font(.footnote) }
                 }
 
-                HStack(spacing: 7) {
-                    Image(systemName: "lock.shield").font(.system(size: 12))
-                    Text("手机上只读。编辑和导出在电脑端。").font(.caption2)
-                }
-                .foregroundStyle(RTTheme.faint)
-                .padding(.top, 22)
+
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func failure(_ message: String) -> some View {
-        RTLoadFailure(title: "文档暂时无法加载", size: .modal) { await load() }
+    private var loadingView: some View {
+        ProgressView("正在读取文档…")
+            .font(.footnote)
+            .foregroundStyle(RTTheme.sub)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var failureView: some View {
+        RTCenteredState {
+            RTLoadFailure(title: "无法读取文档") { await load() }
+        }
     }
 
     private func loadNext(after previous: MobileDocumentContent, offset: Int) async {
@@ -179,6 +358,96 @@ struct DocumentReaderView: View {
         }
     }
 
+}
+
+private struct TaskPDFPreview: UIViewRepresentable {
+    let document: PDFDocument
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.backgroundColor = UIColor(RTTheme.page)
+        view.document = document
+        view.autoScales = true
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {}
+}
+
+private func taskPreviewImage(_ url: URL) -> UIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    let options = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: 4096,
+    ] as CFDictionary
+    guard let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+    return UIImage(cgImage: preview)
+}
+
+private struct TaskImagePreview: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> PreviewScrollView {
+        PreviewScrollView(image: image)
+    }
+
+    func updateUIView(_ view: PreviewScrollView, context: Context) {}
+
+    final class PreviewScrollView: UIScrollView, UIScrollViewDelegate {
+        private let imageView: UIImageView
+
+        init(image: UIImage) {
+            imageView = UIImageView(image: image)
+            super.init(frame: .zero)
+            backgroundColor = UIColor(RTTheme.page)
+            imageView.contentMode = .scaleAspectFit
+            imageView.isAccessibilityElement = true
+            imageView.accessibilityLabel = "图片预览"
+            addSubview(imageView)
+            maximumZoomScale = 4
+            delegate = self
+        }
+
+        required init?(coder: NSCoder) { return nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if zoomScale == 1 && imageView.frame.size != bounds.size {
+                imageView.frame = CGRect(origin: .zero, size: bounds.size)
+                contentSize = bounds.size
+            }
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+    }
+}
+
+private struct TaskFilePreview: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(url: URL) { self.url = url }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem {
+            url as NSURL
+        }
+    }
 }
 
 /// 手机上的 Markdown 呈现：只覆盖报告里真正会出现的块——标题、列表、表格、引用、代码、段落。

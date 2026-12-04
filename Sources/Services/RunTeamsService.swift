@@ -8,14 +8,12 @@ import UIKit
 protocol RunTeamsServing: Sendable {
     func fetchWorkspaces() async throws -> [MobileWorkspace]
     func selectWorkspace(_ id: String) async throws
-    func selectedWorkspace() async -> String
     func clearWorkspaceContent() async
 
     var supportsControl: Bool { get }
     func fetchEntitlements() async throws -> AccountEntitlements?
     func fetchDashboard() async throws -> DashboardSnapshot
-    func perform(interventionID: String, actionID: String, response: String?) async throws
-    func control(workflowID: String, action: WorkflowControlAction) async throws
+    func controlTask(_ action: DesktopTaskControl.Action, workflow: String, token: String) async throws
     func readDocument(documentID: String) async throws -> MobileDocumentContent
     func registerPushToken(_ token: String, environment: String) async throws
     func revokeDevice() async throws
@@ -25,19 +23,17 @@ protocol RunTeamsServing: Sendable {
         hostID: String, targetRef: String
     ) async throws
     func acknowledgeLiveActivities() async throws
-    func hostConnections() async -> [MobileHostConnection]
-    func selectHost(_ hostID: String?) async
 }
 
 extension RunTeamsServing {
+    func controlTask(_ action: DesktopTaskControl.Action, workflow: String, token: String) async throws {
+        throw RunTeamsServiceError.nativeProgressUnavailable
+    }
     func fetchWorkspaces() async throws -> [MobileWorkspace] { [] }
     func selectWorkspace(_ id: String) async throws {}
-    func selectedWorkspace() async -> String { "" }
     func clearWorkspaceContent() async {}
 
     func fetchEntitlements() async throws -> AccountEntitlements? { nil }
-    func hostConnections() async -> [MobileHostConnection] { [] }
-    func selectHost(_ hostID: String?) async {}
     func registerLiveActivityPushToStartToken(_ token: String, environment: String) async throws {}
     func registerLiveActivityToken(
         _ token: String, environment: String, activityID: String,
@@ -83,71 +79,10 @@ enum RunTeamsServiceError: LocalizedError, Equatable {
         case .invalidResponse: return "服务器返回了无法识别的数据。"
         case .desktopUnavailable: return "正在连接你的 RunTeams 电脑。"
         case .snapshotPending: return "电脑已关联，正在准备加密工作进展。"
-        case .deviceRevoked: return "电脑已断开连接，请重新输入电脑上显示的连接码。"
+        case .deviceRevoked: return "电脑已断开连接，请重新扫描电脑上的配对二维码。"
         case .server(let message): return message
         }
     }
-}
-
-actor DemoRunTeamsService: RunTeamsServing {
-    private var snapshot = DemoData.snapshot
-    nonisolated let supportsControl = true
-
-    func fetchDashboard() async throws -> DashboardSnapshot {
-        try await Task.sleep(for: .milliseconds(180))
-        snapshot.syncedAt = Date()
-        return snapshot
-    }
-
-    func perform(interventionID: String, actionID: String, response: String?) async throws {
-        try await Task.sleep(for: .milliseconds(240))
-        guard let index = snapshot.interventions.firstIndex(where: { $0.id == interventionID }) else {
-            throw RunTeamsServiceError.server("这条待处理事项已不存在。")
-        }
-        let item = snapshot.interventions.remove(at: index)
-        snapshot.activity.insert(
-            ActivitySummary(
-                id: UUID().uuidString,
-                title: "已处理：\(item.taskTitle)",
-                detail: response?.isEmpty == false ? response! : actionID.replacingOccurrences(of: "decision:", with: ""),
-                pipelineName: item.pipelineName,
-                timestamp: Date(),
-                kind: "success"
-            ),
-            at: 0
-        )
-    }
-
-    func readDocument(documentID: String) async throws -> MobileDocumentContent {
-        try await Task.sleep(for: .milliseconds(260))
-        guard let body = DemoData.documentBodies[documentID] else {
-            throw RunTeamsServiceError.server("文档没有读到。")
-        }
-        return MobileDocumentContent(
-            name: DemoData.documentNames[documentID] ?? "产物",
-            content: body,
-            truncated: false,
-            message: "",
-        )
-    }
-
-
-    func control(workflowID: String, action: WorkflowControlAction) async throws {
-        try await Task.sleep(for: .milliseconds(200))
-        guard let index = snapshot.workflows.firstIndex(where: { $0.id == workflowID }) else {
-            throw RunTeamsServiceError.server("运行已不存在。")
-        }
-        switch action {
-        case .cancel:
-            snapshot.workflows[index].status = "cancelled"
-            snapshot.workflows[index].finishedAt = Date()
-            snapshot.workflows[index].recentUpdate = "任务已终止"
-        }
-    }
-
-    func registerPushToken(_ token: String, environment: String) async throws {}
-    func hostConnections() async -> [MobileHostConnection] { [] }
-    func selectHost(_ hostID: String?) async {}
 }
 
 protocol MobileWorkspaceServing: Sendable {
@@ -170,6 +105,11 @@ actor RelayMobileService: RunTeamsServing {
     private let storageScope: String
     private var organizationID = ""
     private var linkMutation = UUID()
+    private var pendingAvatars: [String: Task<Data, Error>] = [:]
+    private var activeFileTransfer: String?
+
+    private static let avatarLimit = 32 * 1024
+    private static let avatarCacheLimit = 128
 
     init(account: AccountIdentity, workspace: (any MobileWorkspaceServing)? = nil,
          storageScope: String = "", session: URLSession = URLSession(configuration: .ephemeral)) {
@@ -217,6 +157,10 @@ actor RelayMobileService: RunTeamsServing {
 
     func clearWorkspaceContent() {
         linkMutation = UUID()
+        if let link = try? currentLink() {
+            try? FileManager.default.removeItem(at: avatarDirectory(link))
+            try? FileManager.default.removeItem(at: fileDirectory(link))
+        }
         SecureStore.delete(account: keychainItem)
     }
 
@@ -240,8 +184,14 @@ actor RelayMobileService: RunTeamsServing {
         let (data, response) = try await session.data(for: request, delegate: MobileNoRedirect(pin: link.pin))
         guard let code = (response as? HTTPURLResponse)?.statusCode else { throw RunTeamsServiceError.invalidResponse }
         if code == 404 {
+            if path.hasPrefix("files/") {
+                throw RunTeamsServiceError.server("文件下载暂不可用，请确认电脑和中转服务已更新。")
+            }
             if path.hasSuffix("/receipt") { throw RunTeamsServiceError.server("这次提交已过期，请刷新任务。") }
             throw RunTeamsServiceError.deviceRevoked
+        }
+        if code == 410 && path.hasPrefix("files/") {
+            throw RunTeamsServiceError.server("下载已中断，可以继续下载。")
         }
         guard expected.contains(code) else { throw RunTeamsServiceError.server("暂时无法同步电脑上的任务。") }
         return data
@@ -286,41 +236,53 @@ actor RelayMobileService: RunTeamsServing {
         let ok: Bool
         let error: String?
         let document: MobileDocumentContent?
+        let avatar: AvatarReceipt?
     }
-    private struct TaskRequest: Encodable {
+    private struct AvatarReceipt: Decodable {
+        let digest: String
+        let image: Data
+    }
+    private struct TaskRequest: Codable {
         let kind, workflow, target: String
         var offset: Int? = nil
     }
-    private struct Submission<Answer: Encodable>: Encodable {
+    private struct Submission<Answer: Codable>: Codable {
         let sent: Double
         let answer: Answer
     }
 
     func hasPendingAnswer(_ token: String) -> Bool {
         guard let link = try? currentLink() else { return false }
-        return SecureStore.read(account:keychainItem + "-" + link.id + "-decision-" + token) != nil
+        return SecureStore.read(account: operationStorage(link: link, token: token)) != nil
     }
 
     func submitAnswer(_ answer: DesktopAnswer) async throws {
         _ = try await exchange(answer, storageToken: answer.token)
     }
 
-    func stop(workflow: String, token: String) async throws {
-        _ = try await exchange(TaskRequest(kind: "stop", workflow: workflow, target: token), storageToken: "stop-" + token)
+    func controlTask(_ action: DesktopTaskControl.Action, workflow: String, token: String) async throws {
+        let request = TaskRequest(kind: action.rawValue, workflow: workflow, target: token)
+        _ = try await exchange(request, storageToken: "\(action.rawValue)-\(workflow)-\(token)")
     }
 
-    private func exchange<Answer: Encodable>(_ answer: Answer, storageToken: String) async throws -> DesktopReceipt {
+    private func operationStorage(link: CompanionLink, token: String) -> String {
+        keychainItem + "-" + link.id + "-decision-" + token
+    }
+
+    private func exchange<Answer: Codable>(_ answer: Answer, storageToken: String?) async throws -> DesktopReceipt {
         let link = try currentLink()
-        let storage = keychainItem + "-" + link.id + "-decision-" + storageToken
+        let storage = storageToken.map { operationStorage(link: link, token: $0) }
         let queued: QueuedAnswer
-        if let saved = SecureStore.read(account: storage) {
+        if let storage, let saved = SecureStore.read(account: storage) {
             queued = try JSONDecoder().decode(QueuedAnswer.self, from: Data(saved.utf8))
         } else {
             let op = UUID().uuidString.lowercased()
             let plaintext = try MobileAPI.encoder.encode(Submission(sent: Date().timeIntervalSince1970, answer: answer))
             let envelope = try link.seal(plaintext, purpose: "operation", object: op)
             queued = QueuedAnswer(operation: op, envelope: envelope)
-            try SecureStore.save(String(decoding: try JSONEncoder().encode(queued), as: UTF8.self), account: storage)
+            if let storage {
+                try SecureStore.save(String(decoding: try JSONEncoder().encode(queued), as: UTF8.self), account: storage)
+            }
         }
         let path = "operations/" + queued.operation
         _ = try await relay(link, "PUT", path, body: ["envelope": queued.envelope], expected: [202])
@@ -331,13 +293,13 @@ actor RelayMobileService: RunTeamsServing {
             if status.state == "finished", let envelope = status.envelope {
                 let reply = try link.open(envelope, purpose: "receipt", object: queued.operation)
                 let result = try MobileAPI.decoder.decode(DesktopReceipt.self, from: reply)
-                SecureStore.delete(account: storage)
+                if let storage { SecureStore.delete(account: storage) }
                 guard try currentLink().id == link.id else { throw RunTeamsServiceError.deviceRevoked }
                 guard result.ok else { throw RunTeamsServiceError.server(result.error ?? "电脑未接受这次提交。") }
                 return result
             }
             if status.state == "expired" {
-                SecureStore.delete(account: storage)
+                if let storage { SecureStore.delete(account: storage) }
                 throw RunTeamsServiceError.server("这次提交已过期，请刷新任务并核对最新进度。")
             }
             try await Task.sleep(for: .seconds(2))
@@ -345,8 +307,6 @@ actor RelayMobileService: RunTeamsServing {
         throw RunTeamsServiceError.server("仍在等待电脑确认。再次核对会查询同一次提交。")
     }
 
-    func perform(interventionID: String, actionID: String, response: String?) async throws { throw RunTeamsServiceError.nativeProgressUnavailable }
-    func control(workflowID: String, action: WorkflowControlAction) async throws { throw RunTeamsServiceError.nativeProgressUnavailable }
     func readDocument(documentID: String) async throws -> MobileDocumentContent {
         try await readDocument(documentID: documentID, offset: 0)
     }
@@ -360,6 +320,61 @@ actor RelayMobileService: RunTeamsServing {
         guard let document = result.document else { throw RunTeamsServiceError.invalidResponse }
         return document
     }
+
+    func readAvatar(_ reference: TaskAvatarReference) async throws -> Data {
+        guard let digest = reference.avatar.digest, digest.utf8.count == 64,
+              digest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw RunTeamsServiceError.invalidResponse
+        }
+        let link = try currentLink()
+        let directory = avatarDirectory(link)
+        let file = directory.appending(path: digest)
+        if let encrypted = try? String(contentsOf: file, encoding: .utf8),
+           let image = try? link.open(encrypted, purpose: "avatar-cache", object: digest),
+           !image.isEmpty, image.count <= Self.avatarLimit {
+            try? (file as NSURL).setResourceValue(Date(), forKey: .contentModificationDateKey)
+            return image
+        }
+        let key = link.id + "/" + digest
+        if let pending = pendingAvatars[key] { return try await pending.value }
+
+        let request = TaskRequest(kind: "avatar", workflow: reference.workflow, target: digest)
+        let pending = Task {
+            let result = try await exchange(request, storageToken: nil)
+            guard let avatar = result.avatar, avatar.digest == digest, !avatar.image.isEmpty,
+                  avatar.image.count <= Self.avatarLimit, try currentLink().id == link.id else {
+                throw RunTeamsServiceError.invalidResponse
+            }
+            saveAvatar(avatar.image, file: file, directory: directory, link: link, digest: digest)
+            return avatar.image
+        }
+        pendingAvatars[key] = pending
+        defer { pendingAvatars.removeValue(forKey: key) }
+        return try await pending.value
+    }
+
+    private func avatarDirectory(_ link: CompanionLink) -> URL {
+        URL.cachesDirectory.appending(path: "RunTeamsTaskAvatars")
+            .appending(path: MobileDeployment.digest(keychainItem + "|" + link.id))
+    }
+
+    private func saveAvatar(_ image: Data, file: URL, directory: URL, link: CompanionLink, digest: String) {
+        let manager = FileManager.default
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            let encrypted = try link.seal(image, purpose: "avatar-cache", object: digest)
+            try Data(encrypted.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            let entries = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+            let oldestFirst = entries.map { url in
+                (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+            }.sorted { $0.1 < $1.1 }
+            for (old, _) in oldestFirst.prefix(max(0, entries.count - Self.avatarCacheLimit)) {
+                try? manager.removeItem(at: old)
+            }
+        } catch {
+            // A cache failure does not prevent displaying the receipt we just received.
+        }
+    }
     func registerPushToken(_ token: String, environment: String) async throws {
         let link = try currentLink()
         _ = try await relay(link, "PUT", "push", body: ["token": token, "environment": environment], expected: [204])
@@ -367,6 +382,10 @@ actor RelayMobileService: RunTeamsServing {
 
     func revokeDevice() async throws {
         linkMutation = UUID()
+        if let link = try? currentLink() {
+            try? FileManager.default.removeItem(at: avatarDirectory(link))
+            try? FileManager.default.removeItem(at: fileDirectory(link))
+        }
         defer { SecureStore.delete(account: keychainItem) }
         await workspace?.resetCompanionInvitation()
         guard SecureStore.read(account: keychainItem) != nil else { return }
@@ -377,12 +396,9 @@ actor RelayMobileService: RunTeamsServing {
     func acknowledgeLiveActivities() async throws { throw RunTeamsServiceError.nativeProgressUnavailable }
 }
 
-/// Signed-out startup never exposes demo records or acknowledges mutations.
 struct SignedOutRunTeamsService: RunTeamsServing {
     let supportsControl = false
     func fetchDashboard() async throws -> DashboardSnapshot { throw RunTeamsServiceError.unauthorized }
-    func perform(interventionID: String, actionID: String, response: String?) async throws { throw RunTeamsServiceError.unauthorized }
-    func control(workflowID: String, action: WorkflowControlAction) async throws { throw RunTeamsServiceError.unauthorized }
     func registerPushToken(_ token: String, environment: String) async throws { throw RunTeamsServiceError.unauthorized }
 }
 
@@ -409,5 +425,226 @@ final class MobileNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
+    }
+}
+
+struct DownloadedTaskFile: Sendable {
+    let url: URL
+    let name: String
+    let size: Int
+}
+
+extension RelayMobileService {
+    private static let filePartSize = 1024 * 1024
+
+    private struct FileRequest: Encodable {
+        let kind, workflow: String
+        var target: String? = nil
+        var offset: Int? = nil
+        var version: String? = nil
+        var before: String? = nil
+    }
+
+    private struct FileInfo: Decodable {
+        let ok: Bool
+        let error: String?
+        let items: [TaskDocument]?
+        let hasMore: Bool?
+        let name: String?
+        let size: Int?
+        let version: String?
+        let offset: Int?
+    }
+
+    private struct SavedFile: Codable {
+        let name: String
+        let size: Int
+        let version: String
+    }
+
+    func listTaskFiles(workflow: String, before: String?) async throws -> (items: [TaskDocument], hasMore: Bool) {
+        let link = try currentLink()
+        let request = FileRequest(kind: "list", workflow: workflow, before: before)
+        return try await withFileTransfer(link, request) { _, info in
+            guard let items = info.items, let hasMore = info.hasMore else {
+                throw RunTeamsServiceError.invalidResponse
+            }
+            return (items, hasMore)
+        }
+    }
+
+    func downloadTaskFile(_ document: TaskDocument, progress: @Sendable (Int, Int) async -> Void) async throws -> DownloadedTaskFile {
+        let parts = document.id.components(separatedBy: "/")
+        guard document.downloadable == true, parts.count == 2 else {
+            throw RunTeamsServiceError.server("这份交付物需要在电脑上打开。")
+        }
+
+        let link = try currentLink()
+        let files = FileManager.default
+        let root = fileDirectory(link)
+        let localID = MobileDeployment.digest("\(document.id)|\(document.revision ?? 0)|\(document.size)")
+        let directory = root.appending(path: localID, directoryHint: .isDirectory)
+        let metadata = directory.appending(path: "version.json")
+        let partial = directory.appending(path: "partial")
+        let saved = (try? Data(contentsOf: metadata)).flatMap { try? JSONDecoder().decode(SavedFile.self, from: $0) }
+        if let saved {
+            let ready = directory.appending(path: "file").appending(path: saved.name)
+            if fileSize(ready) == saved.size {
+                try? files.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)
+                return DownloadedTaskFile(url: ready, name: saved.name, size: saved.size)
+            }
+        }
+
+        let offset = saved == nil ? 0 : min(fileSize(partial) ?? 0, saved?.size ?? 0)
+        let request = FileRequest(kind: "download", workflow: parts[0], target: document.id,
+                                  offset: offset, version: saved?.version ?? "")
+        return try await withFileTransfer(link, request) { transfer, info in
+            guard let name = info.name, let size = info.size, let version = info.version, let start = info.offset,
+                  size >= 0, start == 0 || start == offset && version == saved?.version, start <= size else {
+                throw RunTeamsServiceError.invalidResponse
+            }
+            let local = SavedFile(name: safeDownloadName(name), size: size, version: version)
+            let output = directory.appending(path: "file", directoryHint: .isDirectory)
+            try files.createDirectory(at: output, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+            if start == 0 {
+                if files.fileExists(atPath: partial.path) { try files.removeItem(at: partial) }
+                guard files.createFile(atPath: partial.path, contents: nil, attributes: [.protectionKey: FileProtectionType.complete]) else {
+                    throw RunTeamsServiceError.server("无法在手机上保存文件。")
+                }
+            }
+            try JSONEncoder().encode(local).write(to: metadata, options: [.atomic, .completeFileProtection])
+            let stream = try FileHandle(forWritingTo: partial)
+            do {
+                try stream.truncate(atOffset: UInt64(start))
+                try stream.seek(toOffset: UInt64(start))
+                try await receiveFile(link, transfer: transfer, length: size, start: start, stream: stream, progress: progress)
+                try stream.close()
+            } catch {
+                try? stream.close()
+                throw error
+            }
+            let destination = output.appending(path: local.name)
+            if files.fileExists(atPath: destination.path) { try files.removeItem(at: destination) }
+            try files.moveItem(at: partial, to: destination)
+            try? files.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)
+            cleanFileCache(root, keeping: directory)
+            return DownloadedTaskFile(url: destination, name: local.name, size: size)
+        }
+    }
+
+    private func withFileTransfer<Result>(
+        _ link: CompanionLink, _ request: FileRequest,
+        receive: (String, FileInfo) async throws -> Result
+    ) async throws -> Result {
+        guard activeFileTransfer == nil else {
+            throw RunTeamsServiceError.server("请等当前交付物加载完成后再试。")
+        }
+        let transfer = UUID().uuidString.lowercased()
+        activeFileTransfer = transfer
+        let path = "files/" + transfer
+        defer {
+            activeFileTransfer = nil
+            Task { _ = try? await relay(link, "DELETE", path, expected: [204]) }
+        }
+        let value = try MobileAPI.encoder.encode(request)
+        let envelope = try link.seal(value, purpose: "file-request", object: transfer)
+        _ = try await relay(link, "PUT", path, body: ["envelope": envelope], expected: [204])
+        let info = try await fileInfo(link, transfer: transfer, wait: true)
+        return try await receive(transfer, info)
+    }
+
+    private func fileInfo(_ link: CompanionLink, transfer: String, wait: Bool) async throws -> FileInfo {
+        struct Envelope: Decodable { let envelope: String }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(wait ? 30 : 1))
+        repeat {
+            try checkFileLink(link)
+            let data = try await relay(link, "GET", "files/\(transfer)/info", expected: [200, 204])
+            try checkFileLink(link)
+            if !data.isEmpty {
+                let sealed = try MobileAPI.decoder.decode(Envelope.self, from: data)
+                let opened = try link.open(sealed.envelope, purpose: "file-info", object: transfer)
+                let info = try MobileAPI.decoder.decode(FileInfo.self, from: opened)
+                guard info.ok else { throw RunTeamsServiceError.server(info.error ?? "暂时无法读取交付物。") }
+                return info
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        } while ContinuousClock.now < deadline
+        throw RunTeamsServiceError.server("电脑暂时未响应，请确认电脑在线后重试。")
+    }
+
+    private func receiveFile(
+        _ link: CompanionLink, transfer: String, length: Int, start: Int, stream: FileHandle,
+        progress: @Sendable (Int, Int) async -> Void
+    ) async throws {
+        var position = start
+        var part = 0
+        await progress(position, length)
+        while position < length {
+            try checkFileLink(link)
+            let path = "files/\(transfer)/parts/\(part)"
+            let deadline = ContinuousClock.now.advanced(by: .seconds(25))
+            var encrypted = Data()
+            repeat {
+                do {
+                    encrypted = try await relay(link, "GET", path, expected: [200, 204])
+                } catch {
+                    try checkFileLink(link)
+                    _ = try await fileInfo(link, transfer: transfer, wait: false)
+                    throw error
+                }
+                try checkFileLink(link)
+                if !encrypted.isEmpty { break }
+                try await Task.sleep(for: .milliseconds(250))
+            } while ContinuousClock.now < deadline
+            guard !encrypted.isEmpty else {
+                throw RunTeamsServiceError.server("电脑暂时未响应，可以继续下载。")
+            }
+            let expected = min(Self.filePartSize, length - position)
+            guard encrypted.count == expected + 28 else { throw RunTeamsServiceError.invalidResponse }
+            let body = try link.openBytes(encrypted, purpose: "file-part", object: "\(transfer):\(part)")
+            try stream.write(contentsOf: body)
+            position += body.count
+            part += 1
+            await progress(position, length)
+        }
+    }
+
+    private func checkFileLink(_ link: CompanionLink) throws {
+        try Task.checkCancellation()
+        guard try currentLink().id == link.id else { throw RunTeamsServiceError.deviceRevoked }
+    }
+
+    private func fileDirectory(_ link: CompanionLink) -> URL {
+        URL.cachesDirectory.appending(path: "RunTeamsDeliverables")
+            .appending(path: MobileDeployment.digest(link.origin.absoluteString + "|" + link.id))
+    }
+
+    private func fileSize(_ url: URL) -> Int? {
+        try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+    }
+
+    private func safeDownloadName(_ name: String) -> String {
+        let component = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? ""
+        let filtered = component.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+        let value = String(String.UnicodeScalarView(filtered)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let ext = (value as NSString).pathExtension
+        let stem = (value as NSString).deletingPathExtension
+        let shortened = String(decoding: stem.utf8.prefix(192), as: UTF8.self)
+        let base = shortened.isEmpty ? "交付物" : shortened
+        return ext.isEmpty ? base : base + "." + String(decoding: ext.utf8.prefix(40), as: UTF8.self)
+    }
+
+    private func cleanFileCache(_ root: URL, keeping current: URL) {
+        guard let children = try? FileManager.default.contentsOfDirectory(
+            at: root, includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return }
+        let expiry = Date().addingTimeInterval(-7 * 24 * 60 * 60)
+        let ordered = children.filter { $0 != current }.compactMap { url -> (URL, Date)? in
+            guard let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+            return (url, date)
+        }.sorted { $0.1 > $1.1 }
+        for (index, entry) in ordered.enumerated() where index >= 15 || entry.1 < expiry {
+            try? FileManager.default.removeItem(at: entry.0)
+        }
     }
 }

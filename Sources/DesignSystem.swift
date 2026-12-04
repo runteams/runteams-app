@@ -4,61 +4,43 @@ import SwiftUI
 
 // MARK: - 暖编辑室设计系统（对齐 design/src/mobile/rt.css tokens）
 
-private extension UIColor {
-    convenience init(rgb: UInt) {
-        self.init(
-            red: CGFloat((rgb >> 16) & 0xFF) / 255,
-            green: CGFloat((rgb >> 8) & 0xFF) / 255,
-            blue: CGFloat(rgb & 0xFF) / 255,
-            alpha: 1
-        )
-    }
-}
-
-/// 一个随浅/深色自动切换的颜色 token。
-private func dyn(_ light: UInt, _ dark: UInt) -> Color {
-    Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light)
-    })
+private func rgb(_ value: UInt) -> Color {
+    Color(
+        red: Double((value >> 16) & 0xFF) / 255,
+        green: Double((value >> 8) & 0xFF) / 255,
+        blue: Double(value & 0xFF) / 255
+    )
 }
 
 enum RTTheme {
     // 底色 / 面板
-    static let page = dyn(0xF4F2EF, 0x171513)      // 暖纸底
-    static let canvas = page
-    static let panel = dyn(0xFFFFFF, 0x211F1D)     // 卡片
-    static let raised = panel
-    static let field = dyn(0xF6F4F1, 0x2A2825)     // 输入框/图标底
-    static let subtle = field
-    static let line = dyn(0xE6E3DE, 0x302D29)      // 发丝线
-    static let line2 = dyn(0xE0DCD5, 0x3A3732)
+    static let page = rgb(0xF2F0EC)      // 暖纸底
+    static let panel = rgb(0xFFFFFF)     // 卡片
+    static let sectionHeader = rgb(0xEAE6E0)
+    static let card = rgb(0xF8F5EF)
+    static let field = rgb(0xF6F4F1)     // 输入框/图标底
+    static let line = rgb(0xE6E3DE)      // 发丝线
+    static let line2 = rgb(0xE0DCD5)
 
     // 墨色层级
-    static let ink = dyn(0x282623, 0xECE9E3)
-    static let ink2 = dyn(0x55524C, 0xC3BFB6)
-    static let sub = dyn(0x7A766E, 0x928D83)
-    static let faint = dyn(0xA6A199, 0x635E55)
-    static let secondaryInk = sub
+    static let ink = rgb(0x282623)
+    static let ink2 = rgb(0x55524C)
+    static let sub = rgb(0x7A766E)
+    static let faint = rgb(0xA6A199)
 
     // 语义状态色（唯一的彩色嗓门）
-    static let run = dyn(0xA9760F, 0xD9A04A)       // 运行/等待 · 琥珀
-    static let runWeak = dyn(0xF4EDDB, 0x2A2213)
-    static let ok = dyn(0x3F7D4E, 0x4BC383)        // 完成 · 绿
-    static let okWeak = dyn(0xE8EFE6, 0x13241A)
-    static let block = dyn(0xBD4A3D, 0xEC7A70)     // 需要你/阻塞 · 红
-    static let blockWeak = dyn(0xF6E9E5, 0x2C1A16)
+    static let run = rgb(0xA9760F)       // 运行/等待 · 琥珀
+    static let runWeak = rgb(0xF4EDDB)
+    static let ok = rgb(0x3F7D4E)        // 完成 · 绿
+    static let block = rgb(0xBD4A3D)     // 需要你/阻塞 · 红
+    static let blockWeak = rgb(0xF6E9E5)
 
-    // 旧命名别名（现有视图无需改动即自动换皮）
-    static let running = run
-    static let waiting = run
-    static let success = ok
-    static let failure = block
 
     // 主按钮 / 反白
-    static let onInk = dyn(0xFDFCFA, 0x171513)
+    static let onInk = rgb(0xFDFCFA)
 
-    static let brandBackground = dyn(0x1D2430, 0xF2F5FA)
-    static let brandForeground = dyn(0xF2F5FA, 0x1D2430)
+    static let brandBackground = rgb(0x1D2430)
+    static let brandForeground = rgb(0xF2F5FA)
 
     static func color(for tone: StatusTone) -> Color {
         switch tone {
@@ -69,15 +51,6 @@ enum RTTheme {
         case .failure: return block
         }
     }
-
-    static func weak(for tone: StatusTone) -> Color {
-        switch tone {
-        case .neutral: return field
-        case .running, .waiting: return runWeak
-        case .success: return okWeak
-        case .failure: return blockWeak
-        }
-    }
 }
 
 /// 等宽字体（数字/ID/时间戳/状态）—— 近似 IBM Plex Mono，用 SF Mono。
@@ -85,15 +58,13 @@ enum RTFont {
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
-    static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight)
-    }
 }
 
-/// 按钮态：墨色实心 / 描边幽灵 / 红字幽灵 / 绿实心(放行) / 红实心(确认危险)。
+/// 主按钮和次要按钮共用的样式。
 struct RTActionStyle: ButtonStyle {
-    enum Kind { case primary, ghost, destructive, approve, danger }
+    enum Kind { case primary, ghost }
     let kind: Kind
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         let bg: Color
@@ -101,22 +72,21 @@ struct RTActionStyle: ButtonStyle {
         let border: Color
         switch kind {
         case .primary: bg = RTTheme.ink; fg = RTTheme.onInk; border = .clear
-        case .ghost: bg = .clear; fg = RTTheme.ink2; border = RTTheme.line2
-        case .destructive: bg = .clear; fg = RTTheme.block; border = RTTheme.blockWeak
-        case .approve: bg = RTTheme.ok; fg = RTTheme.onInk; border = .clear
-        case .danger: bg = RTTheme.block; fg = RTTheme.onInk; border = .clear
+        case .ghost: bg = RTTheme.field; fg = RTTheme.ink2; border = RTTheme.line2
         }
         return configuration.label
             .font(.system(size: 16, weight: .semibold))
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(minHeight: 50)
             .foregroundStyle(fg)
             .background(bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(border, lineWidth: 1)
             )
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.55)
     }
 }
 
@@ -131,6 +101,79 @@ struct BrandMark: View {
                 RTTheme.brandBackground,
                 in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             )
+    }
+}
+
+struct RTTaskAvatar: View {
+    let reference: TaskAvatarReference?
+    var fallbackSymbol = "person.crop.circle"
+    let size: CGFloat
+    @EnvironmentObject private var model: AppModel
+    @State private var loadedReference: TaskAvatarReference?
+    @State private var thumbnail: UIImage?
+
+    private var preset: UIImage? {
+        guard let id = reference?.avatar.preset else { return nil }
+        return UIImage(named: "task-avatar-" + id.replacingOccurrences(of: ":", with: "-"))
+    }
+
+    var body: some View {
+        Group {
+            if let image = preset ?? (loadedReference == reference ? thumbnail : nil) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: fallbackSymbol)
+                    .font(.system(size: size * 0.62, weight: .medium))
+                    .foregroundStyle(RTTheme.ink2)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+        .task(id: reference) {
+            guard let reference, reference.avatar.digest != nil else { return }
+            let image = await model.readTaskAvatar(reference).flatMap { UIImage(data: $0) }
+            guard !Task.isCancelled else { return }
+            thumbnail = image
+            loadedReference = reference
+        }
+    }
+}
+
+struct RTAvatarHeader<Content: View>: View {
+    let avatar: TaskAvatarReference?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        AvatarHeaderLayout {
+            GeometryReader { geometry in
+                RTTaskAvatar(reference: avatar, fallbackSymbol: "square.2.layers.3d", size: geometry.size.height)
+            }
+            content()
+        }
+    }
+}
+
+private struct AvatarHeaderLayout: Layout {
+    private let spacing: CGFloat = 9
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        // Size the square avatar to the height of the adjacent content.
+        let text = subviews[1].sizeThatFits(.unspecified)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: width ?? text.width + spacing + text.height, height: text.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let side = bounds.height
+        subviews[0].place(
+            at: bounds.origin, anchor: .topLeading,
+            proposal: ProposedViewSize(width: side, height: side)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + side + spacing, y: bounds.minY), anchor: .topLeading,
+            proposal: ProposedViewSize(width: max(0, bounds.width - side - spacing), height: side)
+        )
     }
 }
 
@@ -153,80 +196,8 @@ struct StatusLabel: View {
     }
 }
 
-struct SymbolTile: View {
-    let symbol: String
-    let tone: StatusTone
-    var size: CGFloat = 38
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.43, weight: .semibold))
-            .foregroundStyle(RTTheme.color(for: tone))
-            .frame(width: size, height: size)
-            .background(RTTheme.weak(for: tone), in: RoundedRectangle(cornerRadius: size * 0.29, style: .continuous))
-    }
-}
-
-struct Panel<Content: View>: View {
-    var padding: CGFloat = 18
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(padding)
-            .background(RTTheme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(RTTheme.line, lineWidth: 1)
-            )
-    }
-}
-
-struct ScreenIntro: View {
-    let eyebrow: String?
-    let title: String
-    let detail: String
-    var symbol: String?
-
-    init(eyebrow: String? = nil, title: String, detail: String, symbol: String? = nil) {
-        self.eyebrow = eyebrow
-        self.title = title
-        self.detail = detail
-        self.symbol = symbol
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                if let eyebrow {
-                    Text(eyebrow.uppercased())
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(RTTheme.sub)
-                        .tracking(0.7)
-                }
-                Text(title)
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(RTTheme.ink)
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(RTTheme.sub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(RTTheme.ink2)
-                    .frame(width: 46, height: 46)
-                    .background(RTTheme.field, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
 struct HostStatusLabel: View {
-    let host: HostStatus?
+    let host: HostStatus
 
     var body: some View {
         HStack(spacing: 10) {
@@ -236,90 +207,231 @@ struct HostStatusLabel: View {
                 .frame(width: 28, height: 28)
                 .background(RTTheme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(host?.name ?? "尚未连接")
+                Text(host.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(RTTheme.ink)
                     .lineLimit(1)
                 StatusLabel(
-                    text: host?.isOnline == true ? "桌面端在线" : "桌面端离线",
-                    tone: host?.isOnline == true ? .success : .neutral
+                    text: host.isOnline ? "桌面端在线" : "桌面端离线",
+                    tone: host.isOnline ? .success : .neutral
                 )
             }
         }
     }
 }
 
-/// 照 15_confirm 的暖色底部确认弹层（替代原生 confirmationDialog）。
-struct RTConfirmSheet: ViewModifier {
-    @Binding var isPresented: Bool
-    var title: String
-    var message: String
-    var confirmLabel: String
-    var onConfirm: () -> Void
+struct RTTaskStatusBadge: View {
+    let status: String
+    let label: String
+    var compact = false
+    var actionIcon: String? = nil
+    var isPending = false
 
-    func body(content: Content) -> some View {
-        content.accessibilityHidden(isPresented).overlay {
-            if isPresented {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.42)
-                        .ignoresSafeArea()
-                        .transition(.opacity)
-                        .onTapGesture { dismiss() }
-                    VStack(spacing: 0) {
-                        Capsule().fill(RTTheme.line2).frame(width: 38, height: 5)
-                            .padding(.top, 12).padding(.bottom, 20)
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(RTTheme.block)
-                            .frame(width: 54, height: 54)
-                            .background(RTTheme.blockWeak, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                            .padding(.bottom, 16)
-                        Text(title)
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(RTTheme.ink)
-                            .padding(.bottom, 9)
-                        Text(message)
-                            .font(.system(size: 14.5))
-                            .foregroundStyle(RTTheme.sub)
-                            .multilineTextAlignment(.center)
-                            .lineSpacing(2)
-                            .frame(maxWidth: 300)
-                            .padding(.bottom, 22)
-                        Button(confirmLabel) { dismiss(); onConfirm() }
-                            .accessibilityIdentifier("confirm-destructive-action")
-                            .buttonStyle(RTActionStyle(kind: .danger))
-                        Button("再想想") { dismiss() }
-                            .buttonStyle(RTActionStyle(kind: .ghost))
-                            .padding(.top, 10)
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 0)
-                    .padding(.bottom, 40)
-                    .frame(maxWidth: .infinity)
-                    .background(RTTheme.panel, in: UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
-                    .transition(.move(edge: .bottom))
-                    .ignoresSafeArea(edges: .bottom)
-                }
-                .animation(.snappy(duration: 0.28), value: isPresented)
-                .zIndex(30)
+    // The desktop work-record badges use the default light platform palette.
+    private var palette: (text: Color, background: Color) {
+        switch status {
+        case "waiting", "needs_input", "blocked", "information", "approval": return (rgb(0x785100), rgb(0xFFF4DA))
+        case "succeeded": return (rgb(0x2D6B4A), rgb(0xEAF5ED))
+        case "failed": return (rgb(0xAD3B46), rgb(0xFCECEF))
+        default: return (rgb(0x4B5565), rgb(0xF2F4F7))
+        }
+    }
+
+    var body: some View {
+        let palette = palette
+        HStack(spacing: 4) {
+            if let actionIcon {
+                Image(systemName: actionIcon)
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+            } else if isPending {
+                ProgressView().controlSize(.mini).accessibilityHidden(true)
+            }
+            Text(label)
+                .font((compact ? Font.caption2 : .caption).weight(.medium))
+                .accessibilityLabel("当前状态 · " + label)
+            if actionIcon == nil && !isPending {
+                RTTaskStatusIcon(status: status)
+            }
+        }
+        .foregroundStyle(palette.text)
+        .padding(.horizontal, actionIcon != nil || isPending ? 9 : 6)
+        .padding(.vertical, actionIcon != nil || isPending ? 6 : (compact ? 2 : 3))
+        .background(palette.background, in: RoundedRectangle(cornerRadius: 5))
+        .overlay {
+            if actionIcon != nil {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(palette.text.opacity(0.25))
+            }
+        }
+    }
+}
+
+struct RTTaskTags: View {
+    let status: String
+    let statusLabel: String
+    var pipeline = ""
+    var project = ""
+    let position: String
+    var employeeAvatar: TaskAvatarReference?
+    var compact = false
+    var showsStatus = true
+
+    var body: some View {
+        if compact {
+            HStack(spacing: 5) { tags }
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { tags }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 5) { tags }
             }
         }
     }
 
-    private func dismiss() {
-        withAnimation(.snappy(duration: 0.24)) { isPresented = false }
+    @ViewBuilder private var tags: some View {
+        if showsStatus {
+            RTTaskStatusBadge(status: status, label: statusLabel, compact: compact)
+                .layoutPriority(1)
+        }
+        if !pipeline.isEmpty {
+            identityTag(pipeline, kind: "流水线")
+        } else if !project.isEmpty {
+            identityTag(project, kind: "项目")
+        }
+        if !position.isEmpty {
+            identityTag(position, kind: "岗位", avatar: employeeAvatar)
+        }
+    }
+
+    private func identityTag(_ title: String, kind: String, avatar: TaskAvatarReference? = nil) -> some View {
+        HStack(spacing: 4) {
+            if let avatar {
+                RTTaskAvatar(reference: avatar, size: 17)
+            }
+            Text(title)
+                .font((compact ? Font.caption2 : .caption).weight(.medium))
+                .foregroundStyle(RTTheme.ink2)
+                .minimumScaleFactor(compact ? 0.82 : 1)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, compact ? 2 : 3)
+        .background(RTTheme.field, in: RoundedRectangle(cornerRadius: 5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(kind) · \(title)")
     }
 }
 
-extension View {
-    func rtConfirmSheet(
-        isPresented: Binding<Bool>,
-        title: String,
-        message: String,
-        confirmLabel: String,
-        onConfirm: @escaping () -> Void
-    ) -> some View {
-        modifier(RTConfirmSheet(isPresented: isPresented, title: title, message: message, confirmLabel: confirmLabel, onConfirm: onConfirm))
+struct RTTaskStatusIcon: View {
+    let status: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 14
+
+    private enum Glyph: String {
+        case dots = "circle.grid.3x3.fill"
+        case bell = "bell"
+        case clock = "clock"
+        case retry = "arrow.clockwise"
+        case pause = "pause.fill"
+        case warning = "exclamationmark.triangle"
+        case failure = "exclamationmark.octagon"
+        case complete = "checkmark.circle"
+        case stop = "stop.circle"
+        case unknown = "circle"
+
+        var color: Color {
+            switch self {
+            case .warning: return rgb(0xBC4D00)
+            case .failure: return rgb(0xBE293B)
+            case .complete: return RTTheme.ok
+            case .stop, .unknown: return RTTheme.sub
+            default: return rgb(0x344154)
+            }
+        }
+    }
+
+    private var glyph: Glyph {
+        switch status {
+        case "running": return .dots
+        case "needs_input", "waiting", "information", "approval": return .bell
+        case "queued", "idle": return .clock
+        case "retry_wait": return .retry
+        case "paused", "pausing": return .pause
+        case "blocked", "interrupted": return .warning
+        case "failed": return .failure
+        case "succeeded": return .complete
+        case "cancelled", "cancelling": return .stop
+        default: return .unknown
+        }
+    }
+
+    var body: some View {
+        let glyph = glyph
+        let animates = !reduceMotion && scenePhase == .active
+        Group {
+            switch glyph {
+            case .dots, .bell, .clock, .retry:
+                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animates)) { context in
+                    let time = context.date.timeIntervalSinceReferenceDate
+                    if glyph == .dots {
+                        runningDots(time: time, animates: animates)
+                    } else {
+                        symbol(glyph)
+                            .rotationEffect(.degrees(animates ? rotation(glyph, time: time) : 0),
+                                            anchor: glyph == .bell ? .top : .center)
+                    }
+                }
+            case .failure:
+                symbol(glyph).symbolEffect(.pulse, options: .repeat(2), isActive: animates)
+            default:
+                symbol(glyph)
+            }
+        }
+        .frame(width: size, height: size)
+        .foregroundStyle(glyph.color)
+        .accessibilityHidden(true)
+    }
+
+    private func symbol(_ glyph: Glyph) -> some View {
+        Image(systemName: glyph.rawValue)
+            .font(.system(size: size - 1, weight: .medium))
+    }
+
+    private func runningDots(time: TimeInterval, animates: Bool) -> some View {
+        Canvas { context, size in
+            let unit = size.width / 16
+            let diameter = 3.3 * unit
+            let cycle = time.truncatingRemainder(dividingBy: 3) / 3
+            for index in 0..<9 {
+                let column = index % 3
+                let row = index / 3
+                let phase = cycle + Double((row + column * 2) % 5) * 0.16
+                let dot = CGRect(
+                    x: CGFloat(column * 5 + 3) * unit - diameter / 2,
+                    y: CGFloat(row * 5 + 3) * unit - diameter / 2,
+                    width: diameter, height: diameter
+                )
+                var dotContext = context
+                dotContext.opacity = animates ? 0.64 + 0.36 * cos(phase * 2 * .pi) : 1
+                dotContext.fill(Path(ellipseIn: dot), with: .foreground)
+            }
+        }
+    }
+
+    private func rotation(_ glyph: Glyph, time: TimeInterval) -> Double {
+        switch glyph {
+        case .bell:
+            let phase = time.truncatingRemainder(dividingBy: 2)
+            return sin(phase * 4 * .pi) * max(0, 1 - phase / 1.5) * 18
+        case .clock:
+            return min(time.truncatingRemainder(dividingBy: 1.35) / 1.05, 1) * 360
+        case .retry:
+            return time.truncatingRemainder(dividingBy: 2) * 360
+        default:
+            return 0
+        }
     }
 }
 
@@ -336,7 +448,6 @@ struct RTEmptyArtwork: View {
     enum Illustration: String {
         case activity = "EmptyActivity"
         case teams = "EmptyTeams"
-        case missingAsset = "EmptyMissingAsset"
         case run = "EmptyRun"
         case desktop = "EmptyDesktop"
         case organization = "EmptyOrganization"
@@ -431,21 +542,34 @@ private enum RTIllustrationRenderer {
     }
 }
 
+struct RTCenteredState<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                content
+                    .frame(maxWidth: 440)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+            }
+        }
+    }
+}
+
 struct RTUnavailableState: View {
     let title: LocalizedStringKey
-    var message: LocalizedStringKey? = nil
     let illustration: RTEmptyArtwork.Illustration
 
     var body: some View {
-        ContentUnavailableView {
+        RTCenteredState {
             VStack(spacing: 10) {
                 RTEmptyArtwork(illustration: illustration)
                 Text(title)
                     .font(.title3.weight(.semibold))
-            }
-        } description: {
-            if let message {
-                Text(message)
+                    .foregroundStyle(RTTheme.ink)
             }
         }
     }
@@ -453,60 +577,36 @@ struct RTUnavailableState: View {
 
 /// Shared read recovery. The caller retains ownership of data, permissions and navigation.
 struct RTLoadFailure: View {
-    enum Size { case page, modal, local }
     let title: String
-    var size: Size = .page
-    var busy: Bool = false
+    var busy = false
     let retry: () async -> Void
     @State private var pending = false
 
     var body: some View {
-        Group {
-            if size == .local {
-                HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.circle").foregroundStyle(RTTheme.sub)
-                    Text(title).font(.system(size: 13)).foregroundStyle(RTTheme.ink2)
-                    Spacer(minLength: 0)
-                    retryButton
+        VStack(spacing: 16) {
+            RTIllustration(asset: "LoadFailure", width: 192)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(RTTheme.ink)
+                .multilineTextAlignment(.center)
+            Button {
+                guard !pending && !busy else { return }
+                pending = true
+                Task {
+                    await retry()
+                    pending = false
                 }
-            } else {
-                VStack(spacing: 0) {
-                    RTIllustration(asset: "LoadFailure", width: size == .page ? 224 : 168)
-                    Text(title)
-                        .font(.system(size: size == .page ? 20 : 16, weight: .medium))
-                        .foregroundStyle(RTTheme.ink)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, size == .page ? 16 : 12)
-                    retryButton.padding(.top, size == .page ? 17 : 14)
-
+            } label: {
+                HStack {
+                    if pending || busy { ProgressView().controlSize(.small).tint(RTTheme.onInk) }
+                    Text(pending || busy ? "正在重试…" : "重试")
                 }
-                .padding(.horizontal, 24).padding(.vertical, 28)
-                .frame(maxWidth: 560)
             }
+            .buttonStyle(RTActionStyle(kind: .primary))
+            .disabled(pending || busy)
+            .frame(maxWidth: 144)
+            .padding(.top, 18)
         }
         .accessibilityElement(children: .contain)
-    }
-
-    private var retryButton: some View {
-        Button {
-            guard !pending && !busy else { return }
-            pending = true
-            Task { await retry(); pending = false }
-        } label: {
-            HStack(spacing: 8) {
-                if pending || busy { ProgressView().controlSize(.small).tint(size == .local ? RTTheme.ink : RTTheme.panel) }
-                else { Image(systemName: "arrow.clockwise").font(.system(size: 14)) }
-                Text(pending || busy ? "加载中" : size == .local ? "重试" : "重新加载")
-                    .font(.system(size: 13, weight: .medium))
-            }
-            .frame(width: size == .local ? 96 : 120, height: size == .local ? 32 : 36)
-            .foregroundStyle(size == .local ? RTTheme.ink : RTTheme.panel)
-            .background(size == .local ? RTTheme.panel : RTTheme.ink, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(size == .local ? RTTheme.line : .clear, lineWidth: 1))
-            .opacity(pending || busy ? 0.55 : 1)
-        }
-        .buttonStyle(.plain)
-        .disabled(pending || busy)
-        .accessibilityLabel(pending || busy ? "加载中" : size == .local ? "重试" : "重新加载")
     }
 }

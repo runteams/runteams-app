@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum AppSection: String, CaseIterable, Identifiable {
     case tasks
@@ -24,16 +25,8 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
-private enum PushDestination: Identifiable {
-    case intervention(Intervention)
-    case run(String)
-
-    var id: String {
-        switch self {
-        case .intervention(let item): return "intervention:\(item.id)"
-        case .run(let id): return "run:\(id)"
-        }
-    }
+private struct PushDestination: Identifiable {
+    let id: String
 }
 
 struct RootView: View {
@@ -44,6 +37,9 @@ struct RootView: View {
     @State private var selection: AppSection = .tasks
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var activityPath = NavigationPath()
+    @State private var boardPath: [String] = []
+    @State private var activityNavigationID = UUID()
+    @State private var boardNavigationID = UUID()
     @State private var activityOpenEvent: String?
     @State private var lastForegroundEvent: String?
     @State private var foregroundPush: PushRoute?
@@ -52,17 +48,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            switch model.authState {
-            case .restoring:
-                restoringAccountView
-            case .signedOut, .codeSent:
-                AppEdition.entryView()
-            case .signedIn:
-                if horizontalSizeClass == .regular {
-                    tabletLayout
-                } else {
-                    phoneLayout
-                }
+            if horizontalSizeClass == .regular {
+                tabletLayout
+            } else {
+                phoneLayout
             }
         }
         .tint(Color.accentColor)
@@ -70,11 +59,6 @@ struct RootView: View {
             Button("好", role: .cancel) { model.errorMessage = nil; model.commandErrorMessage = nil }
         } message: {
             Text(model.commandErrorMessage ?? model.errorMessage ?? "未知错误")
-        }
-        .alert("已完成", isPresented: confirmationBinding) {
-            Button("好", role: .cancel) { model.confirmationMessage = nil }
-        } message: {
-            Text(model.confirmationMessage ?? "操作已完成")
         }
         .overlay(alignment: .top) {
             if let foregroundPush {
@@ -96,29 +80,21 @@ struct RootView: View {
         }
         .sheet(item: $pushDestination) { destination in
             NavigationStack {
-                switch destination {
-                case .intervention(let item):
-                    InterventionDetailView(intervention: item)
-                case .run(let workflowID):
-                    RunDetailView(workflowID: workflowID)
-                }
+                RunDetailView(workflowID: destination.id)
             }
         }
         .onChange(of: model.selectedWorkspaceID) { _, _ in
-            activityPath = NavigationPath()
-            pushDestination = nil
+            resetTaskNavigation()
         }
         .onChange(of: model.signedInAccount?.id) { _, account in
             if account == nil {
                 selection = .tasks
-                activityPath = NavigationPath()
-                pushDestination = nil
+                resetTaskNavigation()
             }
         }
         .task(id: autoRefreshKey) {
             guard scenePhase == .active,
-                  model.signedInAccount != nil,
-                  !model.isDemoMode else { return }
+                  model.signedInAccount != nil else { return }
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(model.hasMobileAppAccess ? 8 : 45))
@@ -177,131 +153,124 @@ struct RootView: View {
     }
 
     private var restoringAccountView: some View {
-        VStack(spacing: 18) {
-            BrandMark(size: 52)
-            ProgressView()
-            Text("正在恢复登录…")
-                .font(.headline)
-            if let notice = model.connectionNotice {
-                Text(notice)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button("立即重试") {
-                    Task { await model.bootstrap() }
+        RTCenteredState {
+            VStack(spacing: 18) {
+                BrandMark(size: 52)
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(RTTheme.sub)
+                    .accessibilityLabel("正在恢复登录")
+                    .accessibilityIdentifier("login-session-progress")
+                if let notice = model.connectionNotice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("立即重试") {
+                        Task { await model.bootstrap() }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.isAuthenticating)
                 }
-                .buttonStyle(.bordered)
-                .disabled(model.isAuthenticating)
             }
         }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RTTheme.page)
     }
 
     private var desktopConnectionView: some View {
-        VStack(spacing: 0) {
-            RTEmptyArtwork(illustration: .desktop, width: 224)
-                .padding(.bottom, 26)
-            Text(model.isDeviceSession ? "连接执行任务的电脑" : "等待电脑上线")
-                .font(.system(size: 23, weight: .semibold))
-                .foregroundStyle(RTTheme.ink)
-                .padding(.bottom, 9)
-            if model.selectedWorkspaceID.isEmpty {
-                if let notice = model.connectionNotice { Text(notice).font(.footnote) }
-                if model.isDeviceSession {
-                    ComputerLinkForm()
-                } else {
-                    Text("请在官方桌面端登录同一 RunTeams 账号，并保持电脑在线。")
+        let hasSession = model.signedInAccount != nil
+        let needsPairing = !hasSession || (model.isDeviceSession && model.connectionNotice != nil)
+        return RTCenteredState {
+            VStack(spacing: 16) {
+                RTEmptyArtwork(illustration: .desktop, width: 192)
+                Text(needsPairing ? "连接电脑" : "等待电脑上线")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(RTTheme.ink)
+                if hasSession, let notice = model.connectionNotice {
+                    Text(notice)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    DisclosureGroup("连接公开版桌面") { ComputerLinkForm() }
-                        .padding(.top, 12)
-                }
-            } else {
-                Text("请在「我的」里切换到个人空间，连接保存任务的电脑。")
-            }
-            Button("立即重试") { Task { await model.load() } }
-                .buttonStyle(RTActionStyle(kind: .ghost))
-                .disabled(model.isLoading)
-                .padding(.top, 20)
-            if let account = model.signedInAccount {
-                Button("退出账号 " + account.email) { Task { await model.signOut() } }
-                    .font(.footnote)
-            }
-        }
-        .frame(maxWidth: 420)
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RTTheme.page)
-    }
-
-    private var mobileAccessCheckView: some View {
-        VStack(spacing: 18) {
-            BrandMark(size: 52)
-            if model.workspaceAccessEnded {
-                RTUnavailableState(
-                    title: "组织访问已结束",
-                    message: "请在「我的」里选择其他工作区。",
-                    illustration: .organization
-                )
-            } else if model.isCheckingEntitlements && model.connectionNotice == nil {
-                ProgressView()
-                Text("正在确认账号权益…")
-                    .font(.headline)
-            } else {
-                RTLoadFailure(title: "暂时无法确认账号权益", size: .modal, busy: model.isCheckingEntitlements) {
-                    if await model.refreshAccountEntitlements(), model.hasMobileAppAccess {
-                        await model.load()
-                    }
+                        .foregroundStyle(RTTheme.sub)
                 }
             }
         }
-        .frame(maxWidth: 420)
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RTTheme.page)
-    }
-
-    private var workspaceReadUnavailableView: some View {
-        VStack(spacing: 22) {
-            RTEmptyArtwork(illustration: .mobileAccess, width: 196)
-            VStack(spacing: 8) {
-                Text("当前工作区无法查看任务")
-                    .font(.title2.weight(.bold))
-                Text("请在「我的」切换到配对电脑所在的个人空间。")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            Button("重新检查权益") {
-                Task {
-                    if await model.refreshAccountEntitlements(), model.hasMobileAppAccess {
-                        await model.load()
-                    }
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            Button("退出登录", role: .destructive) {
-                Task { await model.signOut() }
-            }
-            .buttonStyle(.borderless)
-        }
-        .frame(maxWidth: 440)
-        .padding(30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RTTheme.page)
     }
 
     @ViewBuilder
-    private func taskAccess<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        if model.isMobileAccessPending {
+    private var mobileAccessCheckView: some View {
+        if model.workspaceAccessEnded {
+            workspaceUnavailableView(
+                title: "组织访问已结束",
+                illustration: .organization
+            )
+        } else {
+            RTCenteredState {
+                VStack(spacing: 18) {
+                    BrandMark(size: 52)
+                    if model.isCheckingEntitlements && model.connectionNotice == nil {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(RTTheme.sub)
+                            .accessibilityLabel("正在检查账号")
+                            .accessibilityIdentifier("login-access-progress")
+                    } else {
+                        RTLoadFailure(title: "暂时无法确认账号权益", busy: model.isCheckingEntitlements) {
+                            if await model.refreshAccountEntitlements(), model.hasMobileAppAccess {
+                                await model.load()
+                            }
+                        }
+                    }
+                }
+            }
+            .background(RTTheme.page)
+        }
+    }
+
+    private func workspaceUnavailableView(
+        title: String,
+        illustration: RTEmptyArtwork.Illustration = .mobileAccess
+    ) -> some View {
+        RTCenteredState {
+            VStack(spacing: 12) {
+                RTEmptyArtwork(illustration: illustration)
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(RTTheme.ink)
+                Button("前往「我的」") { selection = .settings }
+                    .buttonStyle(RTActionStyle(kind: .primary))
+                    .frame(maxWidth: 184)
+                    .padding(.top, 24)
+            }
+        }
+        .background(RTTheme.page)
+    }
+
+    @ViewBuilder
+    private func taskAccess<Content: View>(
+        in section: AppSection,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if model.authState == .restoring {
+            restoringAccountView
+        } else if model.signedInAccount == nil {
+            if section == .tasks {
+                desktopConnectionView
+            } else {
+                content()
+            }
+        } else if model.isMobileAccessPending {
             mobileAccessCheckView
         } else if model.lacksWorkspaceReadAccess {
-            workspaceReadUnavailableView
-        } else if model.snapshot == nil && (!model.isDemoMode || model.isLoading || model.isWaitingForDesktop) {
-            desktopConnectionView
+            workspaceUnavailableView(title: "无法查看当前工作区")
+        } else if model.snapshot == nil && !model.selectedWorkspaceID.isEmpty {
+            workspaceUnavailableView(title: "无法查看当前工作区")
+        } else if model.snapshot == nil {
+            if model.isLoading && !model.isWaitingForDesktop {
+                RTCenteredState { ProgressView("正在同步任务…") }
+                    .background(RTTheme.page)
+            } else {
+                desktopConnectionView
+            }
         } else {
             content()
         }
@@ -312,25 +281,94 @@ struct RootView: View {
         switch section {
         case .tasks:
             NavigationStack(path: $activityPath) {
-                taskAccess { ActivityView(openEvent: activityOpenEvent) }
+                taskListRoot
+                    .taskBackButtonSpacing()
+                    .navigationTitle("任务")
+                    .navigationBarHidden(true)
+                    .navigationDestination(for: String.self) { RunDetailView(workflowID: $0) }
             }
         case .board:
-            NavigationStack { taskAccess { PipelineBoardView() } }
+            NavigationStack(path: $boardPath) {
+                taskAccess(in: .board) { PipelineBoardView() }
+                    .taskBackButtonSpacing()
+                    .navigationTitle("看板")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationDestination(for: String.self) { RunDetailView(workflowID: $0) }
+            }
         case .settings:
-            NavigationStack { SettingsView() }
+            NavigationStack { SettingsView(onComputerConnected: showPairedTasks) }
         }
     }
 
+    private var taskListRoot: some View {
+        VStack(spacing: 0) {
+            tasksHeader
+            taskAccess(in: .tasks) { ActivityView(openEvent: activityOpenEvent) }
+        }
+        .background(RTTheme.page)
+    }
+
+    private var tasksHeader: some View {
+        HStack(spacing: 8) {
+            BrandMark(size: 28)
+                .accessibilityHidden(true)
+            Text("任务")
+                .font(.system(size: 26, weight: .semibold))
+                .tracking(-0.4)
+                .foregroundStyle(RTTheme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            ComputerLinkButton(onConnected: showPairedTasks) { isBusy in
+                Group {
+                    if isBusy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 20, weight: .medium))
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+            }
+            .padding(.trailing, -8)
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 3)
+    }
+
+    private func showPairedTasks() {
+        resetTaskNavigation()
+        selection = .tasks
+    }
+
+    private func resetActivityNavigation() {
+        activityPath = NavigationPath()
+        activityNavigationID = UUID()
+    }
+
+    private func resetTaskNavigation() {
+        resetActivityNavigation()
+        boardPath = []
+        boardNavigationID = UUID()
+        pushDestination = nil
+    }
+
     private var phoneLayout: some View {
-        TabView(selection: $selection) {
-            ForEach(AppSection.allCases) { section in
-                sectionStack(section)
-                    .tabItem { Label(section.title, systemImage: section.symbol) }
-                    .badge(section == .tasks ? model.snapshot?.interventions.count ?? 0 : 0)
-                    .tag(section)
+        PhoneTabs(selection: $selection, model: model,
+                  activityNavigationID: activityNavigationID, boardNavigationID: boardNavigationID) { section in
+            switch section {
+            case .tasks:
+                AnyView(taskListRoot.environmentObject(model).tint(Color.accentColor))
+            case .board:
+                AnyView(taskAccess(in: .board) { PipelineBoardView() }
+                    .environmentObject(model).tint(Color.accentColor))
+            case .settings:
+                AnyView(sectionStack(.settings).environmentObject(model).tint(Color.accentColor))
             }
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .safeAreaInset(edge: .top, spacing: 0) { offlineBanner }
+        .background { RTTheme.page.ignoresSafeArea() }
     }
 
     private var tabletLayout: some View {
@@ -340,7 +378,7 @@ struct RootView: View {
                     HStack {
                         Label(section.title, systemImage: section.symbol)
                         Spacer()
-                        if section == .tasks, let count = model.snapshot?.interventions.count, count > 0 {
+                        if section == .tasks, let count = model.snapshot?.tasksNeedingAttention, count > 0 {
                             Text("\(count)")
                                 .font(.caption.monospacedDigit().weight(.semibold))
                                 .foregroundStyle(.secondary)
@@ -350,6 +388,7 @@ struct RootView: View {
                 }
             }
             .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 184, ideal: 234, max: 260)
             .navigationTitle("RunTeams")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -357,13 +396,15 @@ struct RootView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Divider()
-                    HostStatusLabel(host: model.snapshot?.host)
+                if let host = model.snapshot?.host {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Divider()
+                        HostStatusLabel(host: host)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                    .background(.bar)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-                .background(.bar)
             }
         } detail: {
             sectionStack(selection)
@@ -381,27 +422,20 @@ struct RootView: View {
 
     @ViewBuilder
     private var offlineBanner: some View {
-        if let snapshot = model.snapshot, !snapshot.host.isOnline {
-            Label(
-                "电脑离线，正在显示上次同步内容",
-                systemImage: "desktopcomputer.trianglebadge.exclamationmark"
-            )
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.orange)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Color.orange.opacity(0.12))
-            .accessibilityLabel("电脑离线，正在显示上次同步内容")
+        if let snapshot = model.snapshot,
+           let message = snapshot.host.isOnline ? model.connectionNotice : "电脑离线 · 显示上次同步内容" {
+            Text(message)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(RTTheme.run)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(RTTheme.runWeak)
         }
     }
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { model.errorMessage != nil || model.commandErrorMessage != nil }, set: { if !$0 { model.errorMessage = nil; model.commandErrorMessage = nil } })
-    }
-
-    private var confirmationBinding: Binding<Bool> {
-        Binding(get: { model.confirmationMessage != nil }, set: { if !$0 { model.confirmationMessage = nil } })
     }
 
     private var autoRefreshKey: String {
@@ -413,7 +447,7 @@ struct RootView: View {
         @unknown default: phase = "unknown"
         }
         // Entitlement refresh must not cancel the task that is performing it.
-        return "\(phase):\(model.signedInAccount?.id ?? "signed-out"):\(model.isDemoMode)"
+        return "\(phase):\(model.signedInAccount?.id ?? "signed-out")"
     }
 
 
@@ -424,7 +458,7 @@ struct RootView: View {
         }
         selection = .tasks
         if route.kind == "live" {
-            activityPath = NavigationPath()
+            resetActivityNavigation()
             activityOpenEvent = route.eventId
         }
         if route.kind == "update" {
@@ -432,7 +466,7 @@ struct RootView: View {
             pendingOpenPush = nil
             PushRouteStore.clear(eventId: route.eventId)
             pushDestination = nil
-            activityPath = NavigationPath()
+            resetActivityNavigation()
             activityOpenEvent = route.eventId
             Task {
                 await notifications.clearBadge()
@@ -445,25 +479,22 @@ struct RootView: View {
 
     private func resolvePush(_ route: PushRoute) async {
         await notifications.clearBadge()
-        if let hostID = route.hostId, hostID != (model.snapshot?.companionHostID ?? model.selectedHostID) {
-            await model.selectHost(hostID)
-        } else {
-            await model.refreshInBackground()
-        }
-        guard let snapshot = model.snapshot else {
+        await model.refreshInBackground()
+        guard let snapshot = model.snapshot,
+              route.hostId == nil || route.hostId == snapshot.companionHostID else {
             pendingOpenPush = route
             return
         }
-        if let item = route.matchingIntervention(in: snapshot) {
+        if let item = route.matchingIntervention(in: snapshot), let id = item.workflowID {
             pendingOpenPush = nil
             PushRouteStore.clear(eventId: route.eventId)
-            pushDestination = .intervention(item)
+            pushDestination = PushDestination(id: id)
             return
         }
         if let run = route.matchingRun(in: snapshot) {
             pendingOpenPush = nil
             PushRouteStore.clear(eventId: route.eventId)
-            pushDestination = .run(run.id)
+            pushDestination = PushDestination(id: run.id)
             return
         }
         if route.kind == "live" {
@@ -484,6 +515,186 @@ struct RootView: View {
     }
 }
 
+private struct PhoneTabs: UIViewControllerRepresentable {
+    @Binding var selection: AppSection
+    @ObservedObject var model: AppModel
+    let activityNavigationID: UUID
+    let boardNavigationID: UUID
+    let content: (AppSection) -> AnyView
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UITabBarController {
+        let controller = UITabBarController()
+        controller.viewControllers = context.coordinator.makeTabs()
+        controller.delegate = context.coordinator
+        controller.view.tintColor = UIColor(RTTheme.ink)
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(RTTheme.page)
+        appearance.shadowColor = UIColor(RTTheme.line)
+        let itemLayouts = [
+            appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance,
+        ]
+        for items in itemLayouts {
+            items.normal.iconColor = UIColor(RTTheme.sub)
+            items.selected.iconColor = UIColor(RTTheme.ink)
+            items.normal.badgeBackgroundColor = UIColor(RTTheme.block)
+            items.selected.badgeBackgroundColor = UIColor(RTTheme.block)
+        }
+        let badgeOffset = UIOffset(horizontal: -4, vertical: -2)
+        appearance.stackedLayoutAppearance.normal.badgePositionAdjustment = badgeOffset
+        appearance.stackedLayoutAppearance.selected.badgePositionAdjustment = badgeOffset
+        controller.tabBar.standardAppearance = appearance
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UITabBarController, context: Context) {
+        context.coordinator.update(from: self, controller: controller)
+    }
+
+    final class Coordinator: NSObject, UITabBarControllerDelegate {
+        private let taskRoot = UIHostingController(rootView: AnyView(EmptyView()))
+        private let boardRoot = UIHostingController(rootView: AnyView(EmptyView()))
+        private let settingsRoot = UIHostingController(rootView: AnyView(EmptyView()))
+        private lazy var tasks = PhoneTaskStack(root: taskRoot)
+        private lazy var board = PhoneTaskStack(root: boardRoot)
+        private var selection: Binding<AppSection>?
+        private weak var model: AppModel?
+        private var activityNavigationID: UUID?
+        private var boardNavigationID: UUID?
+
+        func makeTabs() -> [UIViewController] {
+            taskRoot.navigationItem.title = AppSection.tasks.title
+            boardRoot.navigationItem.title = AppSection.board.title
+            let tabs: [UIViewController] = [tasks, board, settingsRoot]
+            for (section, controller) in zip(AppSection.allCases, tabs) {
+                controller.tabBarItem = UITabBarItem(
+                    title: section.title, image: UIImage(named: "Tab-\(section.rawValue)"), selectedImage: nil
+                )
+            }
+            return tabs
+        }
+
+        func update(from view: PhoneTabs, controller: UITabBarController) {
+            model = view.model
+            selection = view.$selection
+            if activityNavigationID != view.activityNavigationID {
+                activityNavigationID = view.activityNavigationID
+                tasks.popToRootViewController(animated: false)
+            }
+            if boardNavigationID != view.boardNavigationID {
+                boardNavigationID = view.boardNavigationID
+                board.popToRootViewController(animated: false)
+            }
+            taskRoot.rootView = AnyView(view.content(.tasks).environment(\.pushRunDetail, { [weak self] id in
+                guard let self else { return }
+                self.pushRun(id, on: self.tasks)
+            }))
+            boardRoot.rootView = AnyView(view.content(.board).environment(\.pushRunDetail, { [weak self] id in
+                guard let self else { return }
+                self.pushRun(id, on: self.board)
+            }))
+            settingsRoot.rootView = view.content(.settings)
+            let count = view.model.snapshot?.tasksNeedingAttention ?? 0
+            tasks.tabBarItem.badgeValue = count == 0 ? nil : String(count)
+            if let index = AppSection.allCases.firstIndex(of: view.selection), controller.selectedIndex != index {
+                controller.selectedIndex = index
+            }
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+            selection?.wrappedValue = AppSection.allCases[tabBarController.selectedIndex]
+        }
+
+        private func pushRun(_ id: String, on navigation: PhoneTaskStack) {
+            guard let model, navigation.viewControllers.count == 1 else { return }
+            let detail = UIHostingController(rootView: AnyView(EmptyView()))
+            detail.hidesBottomBarWhenPushed = true
+            detail.navigationItem.title = "任务详情"
+            let appearance = navigation.navigationBar.standardAppearance.copy()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(RTTheme.page)
+            appearance.shadowColor = .clear
+            detail.navigationItem.standardAppearance = appearance
+            detail.navigationItem.scrollEdgeAppearance = appearance
+            detail.navigationItem.compactAppearance = appearance
+            detail.navigationItem.compactScrollEdgeAppearance = appearance
+            detail.rootView = AnyView(RunDetailView(workflowID: id)
+                .environmentObject(model)
+                .tint(Color.accentColor))
+            navigation.pushViewController(detail, animated: true)
+        }
+    }
+}
+
+private final class PhoneTaskStack: UINavigationController, UINavigationControllerDelegate {
+    init(root: UIViewController) {
+        super.init(rootViewController: root)
+        delegate = self
+        view.backgroundColor = UIColor(RTTheme.page)
+        navigationBar.applyTaskBackIndicator()
+        setNavigationBarHidden(true, animated: false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Use init(root:)") }
+
+    func navigationController(_ navigationController: UINavigationController,
+                              willShow viewController: UIViewController, animated: Bool) {
+        setNavigationBarHidden(viewControllers.first === viewController, animated: animated)
+    }
+}
+
+private extension View {
+    func taskBackButtonSpacing() -> some View {
+        background {
+            TaskNavigationBar()
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct TaskNavigationBar: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private weak var configuredBar: UINavigationBar?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            // Configure the stack on its root before any native push transition.
+            guard let bar = navigationController?.navigationBar, bar !== configuredBar else { return }
+            bar.applyTaskBackIndicator()
+            configuredBar = bar
+        }
+    }
+}
+
+private extension UINavigationBar {
+    func applyTaskBackIndicator() {
+        standardAppearance = insetAppearance(standardAppearance)
+        scrollEdgeAppearance = scrollEdgeAppearance.map(insetAppearance)
+        compactAppearance = compactAppearance.map(insetAppearance)
+        compactScrollEdgeAppearance = compactScrollEdgeAppearance.map(insetAppearance)
+    }
+
+    private func insetAppearance(_ source: UINavigationBarAppearance) -> UINavigationBarAppearance {
+        let result = source.copy()
+        result.setBackIndicatorImage(insetImage(source.backIndicatorImage),
+                                     transitionMaskImage: insetImage(source.backIndicatorTransitionMaskImage))
+        return result
+    }
+
+    private func insetImage(_ image: UIImage) -> UIImage {
+        var alignment = image.alignmentRectInsets
+        alignment.left -= 6
+        return image.withAlignmentRectInsets(alignment)
+    }
+}
+
 private struct ForegroundPushBanner: View {
     let route: PushRoute
     let open: () -> Void
@@ -496,13 +707,8 @@ private struct ForegroundPushBanner: View {
                 .foregroundStyle(tint)
                 .frame(width: 36, height: 36)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(route.title)
-                    .font(.subheadline.weight(.semibold))
-                Text(route.kind == "update" ? "打开查看最新任务进展" : "点击后直接打开对应事项")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(route.title)
+                .font(.subheadline.weight(.semibold))
             Spacer(minLength: 4)
             Button(route.actionTitle, action: open)
                 .buttonStyle(.borderedProminent)
@@ -541,34 +747,8 @@ private struct ForegroundPushBanner: View {
         switch route.kind {
         case "update": return RTTheme.ink2
         case "attention": return .orange
-        case "failed": return RTTheme.failure
-        default: return RTTheme.success
-        }
-    }
-}
-
-struct ScreenToolbar: ToolbarContent {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if model.isDemoMode {
-                Text("演示")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(.thinMaterial, in: Capsule())
-            }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                Task { await model.load() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .disabled(model.isLoading)
-            .accessibilityLabel("刷新")
+        case "failed": return RTTheme.block
+        default: return RTTheme.ok
         }
     }
 }

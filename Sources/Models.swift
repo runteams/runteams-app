@@ -48,61 +48,17 @@ struct HostStatus: Codable, Equatable, Sendable {
     var version: String
 }
 
-struct InterventionAction: Codable, Identifiable, Hashable, Sendable {
-    var id: String
-    var label: String
-    var style: String
-
-    var isDestructive: Bool {
-        style == "danger" || id == "terminate" || id == "cancel"
-    }
-
-    var requiresAuthentication: Bool {
-        isDestructive || id.hasPrefix("decision:") || id == "retry" || id == "pause_automation"
-    }
-}
-
-struct InterventionChoice: Codable, Hashable, Sendable {
-    var label: String
-    var description: String
-    var recommended: Bool
-}
-
 struct Intervention: Codable, Identifiable, Hashable, Sendable {
     var id: String
-    var automationId: Int? = nil
     var workflowId: Int? = nil
-    var pipelineId: Int? = nil
-    var targetType: String? = nil
     var kind: String
     var title: String
     var reason: String
-    var context: String
-    var recovery: String
-    var pipelineName: String
-    var positionName: String
     var taskTitle: String
-    var attemptCount: Int?
-    var artifactCount: Int
-    var documents: [TaskDocument]? = nil
-    var createdAt: Date
-    var actions: [InterventionAction]
-    var choices: [InterventionChoice]? = nil
 
-    var symbolName: String {
-        switch kind {
-        case "automation": return "clock.badge.exclamationmark"
-        case "approval": return "checkmark.seal"
-        case "information": return "bubble.left.and.text.bubble.right"
-        case "acceptance": return "doc.text.magnifyingglass"
-        case "dependency": return "puzzlepiece.extension"
-        case "retry_exhausted": return "arrow.clockwise.circle"
-        default: return "exclamationmark.triangle"
-        }
-    }
-
-    var tone: StatusTone {
-        kind == "approval" || kind == "information" ? .waiting : .failure
+    var workflowID: String? {
+        if id.hasPrefix("workflow:") { return String(id.dropFirst("workflow:".count)) }
+        return workflowId.map(String.init)
     }
 }
 
@@ -133,6 +89,77 @@ struct WorkflowEventDay: Identifiable {
     }
 }
 
+struct TaskExecutionSummary: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let positionName: String?
+    let state: String
+    let summary: String?
+    let updatedAt: Date
+
+    var status: String { WorkflowSummary.mobileStatus(for: state) }
+    var statusLabel: String { WorkflowSummary.label(for: status) }
+}
+
+struct DesktopTaskControl: Codable, Hashable, Sendable {
+    enum Action: String, Codable, Sendable {
+        case pause, resume
+        case continueExecution = "continue"
+
+        var title: String { self == .pause ? "暂停" : "继续" }
+        var icon: String { self == .pause ? "pause.fill" : "play.fill" }
+        var progressTitle: String { self == .pause ? "正在暂停" : "正在继续" }
+    }
+
+    enum Phase: String, Codable, Sendable {
+        case pausing, resuming
+
+        var title: String { self == .pausing ? "正在暂停" : "正在继续" }
+    }
+
+    let action: Action?
+    let token: String?
+    let phase: Phase?
+}
+
+enum TaskListState: CaseIterable {
+    case attention, blocked, running, ready, paused, ended, historical
+
+    init(status: String, hasAction: Bool = false) {
+        switch status {
+        case "waiting": self = .attention
+        case "needs_input", "blocked", "interrupted": self = hasAction ? .attention : .blocked
+        case "running": self = .running
+        case "queued", "retry_wait", "idle": self = .ready
+        case "paused": self = .paused
+        case "failed": self = hasAction ? .attention : .ended
+        case "succeeded", "cancelled": self = .ended
+        case "superseded": self = .historical
+        default: self = .blocked
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .attention: return "待处理"
+        case .blocked: return "暂时无法继续"
+        case .running: return "运行中"
+        case .ready: return "等待开始"
+        case .paused: return "已暂停"
+        case .ended: return "已结束"
+        case .historical: return "历史结果"
+        }
+    }
+
+    func badgeStatus(applyingTo status: String) -> String {
+        switch self {
+        case .attention: return "needs_input"
+        case .blocked: return "blocked"
+        case .ready: return "queued"
+        default: return status
+        }
+    }
+}
+
 struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var taskTitle: String
@@ -150,18 +177,42 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
     var desktopStatus: String? = nil
     var decision: DesktopDecision? = nil
     var documents: [TaskDocument]? = nil
-    var stopToken: String? = nil
+    var pipelineAvatar: TaskAvatar? = nil
+    var employeeAvatar: TaskAvatar? = nil
+    var projectName: String? = nil
+    var objective: String? = nil
+    var executions: [TaskExecutionSummary]? = nil
+    var taskControl: DesktopTaskControl? = nil
+
+    var primaryAvatar: TaskAvatarReference? {
+        (pipelineAvatar ?? employeeAvatar)?.onWorkflow(id)
+    }
 
     var isActive: Bool {
         ["queued", "retry_wait", "running"].contains(status)
     }
 
-    var canCancel: Bool {
-        ["queued", "retry_wait", "running", "waiting", "needs_input", "blocked"].contains(status)
+    var listState: TaskListState {
+        TaskListState(status: status, hasAction: decision != nil || taskControl?.action == .continueExecution)
     }
 
     var statusLabel: String {
-        if let desktopStatus { return desktopStatus }
+        desktopStatus ?? Self.label(for: status)
+    }
+
+    static func mobileStatus(for state: String) -> String {
+        switch state {
+        case "ready": return "queued"
+        case "completed": return "succeeded"
+        case "canceled": return "cancelled"
+        case "waiting_retry": return "retry_wait"
+        case "needs_human": return "needs_input"
+        case "needs_approval": return "waiting"
+        default: return state
+        }
+    }
+
+    static func label(for status: String) -> String {
         switch status {
         case "queued": return "队列中"
         case "retry_wait": return "等待重试"
@@ -216,6 +267,8 @@ struct TaskDocument: Codable, Identifiable, Hashable, Sendable {
     var revision: Int?
     var revisedByHuman: Bool?
     var createdAt: Date?
+    var downloadable: Bool? = nil
+    var fileExtension: String? = nil
 
     var sizeLabel: String {
         if size < 1024 { return "\(size) B" }
@@ -247,6 +300,7 @@ struct WorkflowTask: Codable, Identifiable, Hashable, Sendable {
     var documents: [TaskDocument]? = nil
     var records: [EmployeeWorkRecord]
     var desktopStatus: String? = nil
+    var projectName: String? = nil
 
     var statusLabel: String {
         if let desktopStatus { return desktopStatus }
@@ -285,6 +339,7 @@ struct PipelinePosition: Codable, Identifiable, Hashable, Sendable {
     var employeeName: String
     var summary: String
     var tasks: [WorkflowTask]
+    var avatar: TaskAvatarReference? = nil
 }
 
 struct PipelineBoard: Codable, Identifiable, Hashable, Sendable {
@@ -293,8 +348,32 @@ struct PipelineBoard: Codable, Identifiable, Hashable, Sendable {
     var revision: String
     var access: PipelineAccess
     var positions: [PipelinePosition]
+    var avatar: TaskAvatarReference? = nil
+
+    var employees: [PipelinePosition] {
+        var names: Set<String> = []
+        return positions.filter { position in
+            let name = position.employeeName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.isEmpty { return position.avatar != nil }
+            return names.insert(name).inserted
+        }
+    }
 
     var taskCount: Int { positions.reduce(0) { $0 + $1.tasks.count } }
+}
+
+struct TaskAvatar: Codable, Hashable, Sendable {
+    let preset: String?
+    let digest: String?
+
+    func onWorkflow(_ workflow: String) -> TaskAvatarReference {
+        TaskAvatarReference(avatar: self, workflow: workflow)
+    }
+}
+
+struct TaskAvatarReference: Codable, Hashable, Sendable {
+    let avatar: TaskAvatar
+    let workflow: String
 }
 
 struct ActivitySummary: Codable, Identifiable, Hashable, Sendable {
@@ -320,7 +399,7 @@ struct DashboardSnapshot: Codable, Equatable, Sendable {
     var companionAllowsControl: Bool? = nil
 
     var activeWorkflows: [WorkflowSummary] { workflows.filter(\.isActive) }
-    var recentWorkflows: [WorkflowSummary] { workflows.filter { ["succeeded", "failed", "cancelled", "interrupted"].contains($0.status) } }
+    var tasksNeedingAttention: Int { workflows.count(where: { $0.listState == .attention }) }
 }
 
 enum StatusTone: String, Codable, Sendable {
@@ -329,10 +408,6 @@ enum StatusTone: String, Codable, Sendable {
     case waiting
     case success
     case failure
-}
-
-enum WorkflowControlAction: String, Codable, Sendable {
-    case cancel
 }
 
 struct MobileWorkspace: Codable, Equatable, Sendable, Identifiable {

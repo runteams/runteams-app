@@ -35,7 +35,7 @@ struct CompanionLink: Codable {
               UUID(uuidString: decoded.link)?.uuidString.lowercased() == decoded.link,
               decodeToken(decoded.key)?.count == 32, decodeToken(decoded.invite)?.count == 32,
               decoded.origin.path.isEmpty || decoded.origin.path == "/" else {
-            throw RunTeamsServiceError.server("连接码无效，请从电脑的设备设置重新生成。")
+            throw RunTeamsServiceError.server("配对二维码无效，请在电脑上重新生成。")
         }
         try MobileDeployment.validateURL(decoded.origin)
         if let pin = decoded.pin {
@@ -63,7 +63,11 @@ struct CompanionLink: Codable {
 
     func open(_ envelope: String, purpose: String, object: String) throws -> Data {
         guard let bytes = Data(base64Encoded: envelope) else { throw RunTeamsServiceError.invalidResponse }
-        return try AES.GCM.open(AES.GCM.SealedBox(combined: bytes), using: symmetricKey(),
+        return try openBytes(bytes, purpose: purpose, object: object)
+    }
+
+    func openBytes(_ bytes: Data, purpose: String, object: String) throws -> Data {
+        try AES.GCM.open(AES.GCM.SealedBox(combined: bytes), using: symmetricKey(),
                                 authenticating: aad(purpose, object))
     }
 
@@ -93,6 +97,11 @@ struct CompanionEnvelope: Decodable {
 }
 
 private struct CompanionSnapshot: Decodable {
+    struct Pipeline: Decodable {
+        let id, name, revision: String
+        let aliases: [String]?
+    }
+
     struct Run: Decodable {
         let id, title, state, pipeline, employee, cursorKey: String
         let createdAt, updatedAt: Date
@@ -100,50 +109,79 @@ private struct CompanionSnapshot: Decodable {
         let artifactCount, pipelineId: Int?
         let decision: DesktopDecision?
         let documents: [TaskDocument]?
-        let stopToken: String?
-        let pipelineKey, positionName, desktopStatus: String?
+        let pipelineAvatar, employeeAvatar: TaskAvatar?
+        let pipelineKey, positionName, desktopStatus, projectName: String?
+        let objective: String?
+        let executions: [TaskExecutionSummary]?
+        let taskControl: DesktopTaskControl?
+        let taskContinuation: String?
         var boardID: String? { pipelineKey ?? pipelineId.map { String($0) } }
-        var positionLabel: String { positionName.flatMap { $0.isEmpty ? nil : $0 } ?? cursorKey }
+        var positionLabel: String { positionName.flatMap { $0.isEmpty ? nil : $0 } ?? employee }
+        var requiresAttention: Bool { ["needs_human", "needs_approval", "blocked"].contains(state) }
+
+        var boardSummary: String {
+            guard requiresAttention else { return "" }
+            let status = desktopStatus ?? WorkflowSummary.label(for: WorkflowSummary.mobileStatus(for: state))
+            let candidates: [String?]
+            if state == "blocked" {
+                let latest = executions?.first
+                let stopped = latest.flatMap { execution in
+                    ["blocked", "needs_human", "failed", "interrupted"].contains(execution.state) ? execution.summary : nil
+                }
+                candidates = [decision?.context, decision?.question, stopped]
+            } else {
+                candidates = [decision?.question, decision?.context]
+            }
+            return candidates.compactMap { $0?.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+                .first { !$0.isEmpty && $0 != title && $0 != status } ?? ""
+        }
 
         var workflow: WorkflowSummary {
-            let status = ["ready":"queued","completed":"succeeded","canceled":"cancelled","waiting_retry":"retry_wait",
-                          "needs_human":"needs_input","needs_approval":"waiting"][state] ?? state
+            let status = WorkflowSummary.mobileStatus(for: state)
             let closed = ["succeeded","failed","cancelled","interrupted"].contains(status)
+            let control = taskControl ?? taskContinuation.map {
+                DesktopTaskControl(action: .continueExecution, token: $0, phase: nil)
+            }
             return WorkflowSummary(id:id,taskTitle:title,pipelineName:pipeline,employeeName:employee,
                 positionName:positionLabel,status:status,progress:nil,recentUpdate:events?.first?.title ?? "",
                 startedAt:createdAt,finishedAt:closed ? updatedAt : nil,artifactCount:artifactCount ?? 0,events:events ?? [],
-                updatedAt:updatedAt,desktopStatus:desktopStatus,decision:decision,documents:documents,stopToken:stopToken)
+                updatedAt:updatedAt,desktopStatus:desktopStatus,decision:decision,documents:documents,
+                pipelineAvatar: pipelineAvatar, employeeAvatar: employeeAvatar, projectName: projectName,
+                objective: objective, executions: executions, taskControl: control)
         }
     }
     let host: String
     let runs: [Run]
+    let pipelines: [Pipeline]?
     let canControl: Bool?
 
     func dashboard(account: AccountIdentity, version: Int64) -> DashboardSnapshot {
         let seen = Date(timeIntervalSince1970: Double(version)/1_000_000)
         let workflows = runs.map(\.workflow)
-        let pipelineRuns = runs.filter { $0.boardID != nil }
-        let boards = Dictionary(grouping: pipelineRuns) { $0.boardID! }.map { id, items in
+        let pipelineRuns = Dictionary(grouping: runs.filter { $0.boardID != nil }) { $0.boardID! }
+        let boards = (pipelines ?? []).map { pipeline in
+            let items = ([pipeline.id] + (pipeline.aliases ?? [])).flatMap { pipelineRuns[$0] ?? [] }
             let positions = Dictionary(grouping: items, by: \.cursorKey).map { key, rows in
-                PipelinePosition(id: key, name: key.isEmpty ? "待分配" : (rows.first?.positionLabel ?? key), employeeName: rows.first?.employee ?? "",
+                PipelinePosition(id: key, name: rows.map(\.positionLabel).first(where: { !$0.isEmpty }) ?? "待分配", employeeName: rows.first?.employee ?? "",
                     summary: "", tasks: rows.map { run in
-                        WorkflowTask(id: run.id, title: run.title, summary: "", status: run.workflow.status,
-                            progress: nil, updatedAt: run.updatedAt, artifactCount: run.artifactCount ?? 0, documents:run.documents, records: [], desktopStatus:run.desktopStatus)
-                    })
+                        WorkflowTask(id: run.id, title: run.title, summary: run.boardSummary,
+                            status: WorkflowSummary.mobileStatus(for: run.state), progress: nil, updatedAt: run.updatedAt,
+                            artifactCount: run.artifactCount ?? 0, documents: run.documents, records: [],
+                            desktopStatus: run.desktopStatus, projectName: run.projectName?.trimmingCharacters(in: .whitespacesAndNewlines))
+                    }, avatar: rows.lazy.compactMap { $0.employeeAvatar?.onWorkflow($0.id) }.first)
             }.sorted { $0.id < $1.id }
-            let name = items.first?.pipeline ?? ""
-            return PipelineBoard(id: id, name: name.isEmpty ? "流水线 #\(id)" : name, revision: "",
-                access: .readOnly, positions: positions)
-        }.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+            return PipelineBoard(id: pipeline.id, name: pipeline.name, revision: pipeline.revision,
+                access: .readOnly, positions: positions,
+                avatar: items.lazy.compactMap { $0.pipelineAvatar?.onWorkflow($0.id) }.first)
+        }
         let activity = runs.map { run in
             ActivitySummary(id: run.id, title: run.title, detail: run.workflow.statusLabel, pipelineName: run.pipeline,
                 timestamp: run.updatedAt, kind: run.workflow.status)
         }
-        let attention = runs.filter { ["needs_human","needs_approval","blocked"].contains($0.state) }.map { run in
+        let attention = runs.filter(\.requiresAttention).map { run in
             Intervention(id:"workflow:" + run.id,workflowId:Int(run.id),kind:run.state == "needs_human" ? "information" : run.state == "needs_approval" ? "approval" : "blocked",
                 title:run.workflow.statusLabel,
-                reason:run.decision?.question ?? "请在执行任务的电脑上处理。",context:run.decision?.context ?? "",recovery:"",pipelineName:run.pipeline,positionName:run.positionLabel,
-                taskTitle:run.title,artifactCount:run.artifactCount ?? 0,documents:run.documents,createdAt:run.updatedAt,actions:[])
+                reason: run.decision?.question ?? "请在电脑上处理。", taskTitle: run.title)
         }
         return DashboardSnapshot(schemaVersion:1,snapshotVersion:version,
             account:AccountSummary(name:account.name,email:account.email,plan:account.plan),
