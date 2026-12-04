@@ -317,6 +317,16 @@ final class AppModel: ObservableObject {
         return content
     }
 
+    func readTaskPanel(workflow: String, before: String? = nil) async throws -> MobileTaskPanel {
+        guard hasMobileAppAccess, let desktop = service as? RelayMobileService else {
+            throw RunTeamsServiceError.desktopUnavailable
+        }
+        let scope = workspaceRequestID
+        let result = try await desktop.readTaskPanel(workflow: workflow, before: before)
+        guard scope == workspaceRequestID, hasMobileAppAccess else { throw RunTeamsServiceError.deviceRevoked }
+        return result
+    }
+
     func listTaskFiles(workflow: String, before: String?) async throws -> (items: [TaskDocument], hasMore: Bool) {
         guard hasMobileAppAccess, let desktop = service as? RelayMobileService else {
             throw RunTeamsServiceError.desktopUnavailable

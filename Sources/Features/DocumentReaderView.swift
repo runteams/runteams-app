@@ -59,18 +59,19 @@ struct TaskDocumentList: View {
             if hasPreview || canLoadMore {
                 Button {
                     showingAllLoaded = true
-                    if !hasPreview { Task { await loadMore(before: all.last?.id) } }
+                    if canLoadMore { Task { await loadMore(before: all.last?.id) } }
                 } label: {
                     if loading {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("更多交付物", systemImage: "chevron.down")
+                        Text(hasPreview ? "查看全部" : "加载更多")
                     }
                 }
                 .font(.footnote.weight(.medium))
                 .tint(RTTheme.ink2)
                 .disabled(loading)
                 .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let loadError {
                 Text(loadError).font(.footnote).foregroundStyle(RTTheme.sub)
@@ -116,11 +117,15 @@ private struct TaskDocumentRow: View {
                 Text(document.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(RTTheme.ink)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 if !document.readable && document.downloadable != true {
                     Text("在电脑上打开")
                         .font(.caption)
+                        .foregroundStyle(RTTheme.ink2)
+                } else if document.isTaskReport {
+                    Text("任务报告")
+                        .font(.caption2)
                         .foregroundStyle(RTTheme.ink2)
                 } else if document.downloadable == true && document.size > 0 {
                     Text(document.sizeLabel)
@@ -149,13 +154,15 @@ struct DocumentReaderView: View {
     @State private var content: MobileDocumentContent?
     @State private var loadError: String?
     @State private var loadingMore = false
-    @State private var showingFile = false
     @State private var download: Task<Void, Never>?
     @State private var downloaded: DownloadedTaskFile?
     @State private var downloadError: String?
     @State private var bytesReceived = 0
     @State private var transferSize: Int?
     @State private var paused = false
+    @State private var preparingShare = false
+    @State private var showsShare = false
+    @State private var shareError: String?
 
     private var automaticallyPreviews: Bool {
         document.fileType?.conforms(to: .image) == true || document.fileType?.conforms(to: .pdf) == true
@@ -164,7 +171,7 @@ struct DocumentReaderView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if showingFile || !document.readable {
+                if !document.readable {
                     fileContent
                 } else if let content {
                     loaded(content)
@@ -178,22 +185,43 @@ struct DocumentReaderView: View {
             .navigationTitle(downloaded?.name ?? document.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if document.downloadable == true && !showingFile && document.readable {
+                if document.readable && document.downloadable == true {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("下载原件", systemImage: "arrow.down.to.line") { startDownload() }
-                            .labelStyle(.iconOnly)
+                        Button(action: shareOriginal) {
+                            Label("分享", systemImage: "square.and.arrow.up")
+                                .labelStyle(.iconOnly)
+                                .opacity(preparingShare ? 0 : 1)
+                                .overlay {
+                                    if preparingShare { ProgressView().controlSize(.small) }
+                                }
+                        }
+                        .accessibilityLabel(preparingShare ? "正在准备分享" : "分享")
+                        .disabled(preparingShare)
                     }
-                }
-                if let downloaded, automaticallyPreviews {
+                } else if let downloaded, automaticallyPreviews {
                     ToolbarItem(placement: .topBarLeading) {
                         ShareLink(item: downloaded.url) {
-                            Label("分享或存储文件", systemImage: "square.and.arrow.up")
+                            Label("分享", systemImage: "square.and.arrow.up")
                                 .labelStyle(.iconOnly)
                         }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
+                }
+            }
+            .alert("无法分享文件", isPresented: Binding(
+                get: { shareError != nil },
+                set: { if !$0 { shareError = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(shareError ?? "")
+            }
+            .sheet(isPresented: $showsShare) {
+                if let downloaded {
+                    OriginalFileShare(url: downloaded.url) { showsShare = false }
+                        .presentationDetents([.medium, .large])
                 }
             }
         }
@@ -262,23 +290,39 @@ struct DocumentReaderView: View {
         }
     }
 
-    private func startDownload() {
+    private func shareOriginal() {
+        if let downloaded, FileManager.default.fileExists(atPath: downloaded.url.path) {
+            showsShare = true
+        } else {
+            startDownload(forSharing: true)
+        }
+    }
+
+    private func startDownload(forSharing: Bool = false) {
         guard download == nil else { return }
-        showingFile = true
+        preparingShare = forSharing
         paused = false
         downloadError = nil
         download = Task {
-            defer { download = nil }
+            defer {
+                download = nil
+                preparingShare = false
+            }
             do {
-                downloaded = try await model.downloadTaskFile(document) { received, total in
+                let file = try await model.downloadTaskFile(document) { received, total in
                     await MainActor.run {
                         bytesReceived = received
                         transferSize = total
                     }
                 }
+                try Task.checkCancellation()
+                downloaded = file
+                if forSharing { showsShare = true }
             } catch {
                 if Task.isCancelled {
                     paused = true
+                } else if forSharing {
+                    shareError = error.localizedDescription
                 } else {
                     downloadError = error.localizedDescription
                 }
@@ -287,37 +331,57 @@ struct DocumentReaderView: View {
     }
 
     private func loaded(_ content: MobileDocumentContent) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if content.truncated, !content.message.isEmpty {
-                    HStack(spacing: 7) {
-                        Image(systemName: "exclamationmark.circle").font(.system(size: 12))
-                        Text(content.message).font(.caption2)
+        GeometryReader { viewport in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if content.truncated, !content.message.isEmpty {
+                        Label(content.message, systemImage: "exclamationmark.circle")
+                            .font(.caption2)
+                            .foregroundStyle(RTTheme.sub)
                     }
-                    .foregroundStyle(RTTheme.sub)
-                    .padding(.top, 12)
-                }
 
-                VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(MarkdownBlock.parse(content.content).enumerated()), id: \.offset) { item in
                         MarkdownBlockView(block: item.element)
                     }
+
+                    if let offset = content.nextOffset {
+                        readingFooter(offset: offset, viewportHeight: viewport.size.height)
+                    }
                 }
                 .textSelection(.enabled)
-                .padding(.top, 18)
+                .padding(.horizontal, 20)
+                .padding(.top, 38)
+                .padding(.bottom, 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let offset = content.nextOffset {
-                    Button(loadingMore ? "正在读取…" : "继续阅读") {
-                        Task { await loadNext(after: content, offset: offset) }
-                    }.disabled(loadingMore).padding(.top, 16)
-                    if let loadError { Text(loadError).font(.footnote) }
-                }
-
-
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .coordinateSpace(name: "documentReader")
+        }
+    }
+
+    @ViewBuilder
+    private func readingFooter(offset: Int, viewportHeight: CGFloat) -> some View {
+        if let loadError {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(loadError).font(.footnote).foregroundStyle(RTTheme.sub)
+                Button("重试") { self.loadError = nil }.font(.footnote)
+            }
+        } else {
+            GeometryReader { marker in
+                let position = marker.frame(in: .named("documentReader")).minY
+                let next = position <= viewportHeight + 160 ? offset : nil
+                HStack {
+                    Spacer()
+                    if loadingMore {
+                        ProgressView().controlSize(.small)
+                            .accessibilityLabel("正在读取后续内容")
+                    }
+                    Spacer()
+                }
+                .task(id: next) {
+                    if let next { await loadNext(offset: next) }
+                }
+            }
+            .frame(height: 24)
         }
     }
 
@@ -334,17 +398,19 @@ struct DocumentReaderView: View {
         }
     }
 
-    private func loadNext(after previous: MobileDocumentContent, offset: Int) async {
-        guard !loadingMore else { return }
+    private func loadNext(offset: Int) async {
+        guard !loadingMore, let previous = content, previous.nextOffset == offset else { return }
         loadingMore = true
         defer { loadingMore = false }
         do {
             var page = try await model.readDocument(document, offset: offset)
+            try Task.checkCancellation()
+            if let next = page.nextOffset, next <= offset { throw RunTeamsServiceError.invalidResponse }
             page.content = previous.content + page.content
             content = page
             loadError = nil
         } catch {
-            loadError = error.localizedDescription
+            if !Task.isCancelled { loadError = error.localizedDescription }
         }
     }
 
@@ -358,6 +424,19 @@ struct DocumentReaderView: View {
         }
     }
 
+}
+
+private struct OriginalFileShare: UIViewControllerRepresentable {
+    let url: URL
+    let onFinish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        share.completionWithItemsHandler = { _, _, _, _ in onFinish() }
+        return share
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 private struct TaskPDFPreview: UIViewRepresentable {

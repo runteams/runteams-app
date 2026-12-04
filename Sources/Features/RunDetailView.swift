@@ -28,9 +28,22 @@ struct RunDetailView: View {
     @State private var openedDocument: TaskDocument?
     @State private var requestedControl: DesktopTaskControl?
     @State private var controlNotice: String?
+    @State private var taskPanel: MobileTaskPanel?
+    @State private var earlierExecutions: [TaskExecutionSummary] = []
+    @State private var hasEarlierExecutions = false
+    @State private var showingEarlierExecutions = false
+    @State private var loadingHistory = false
+    @State private var historyError: String?
 
     private var run: WorkflowSummary? {
         model.snapshot?.workflows.first(where: { $0.id == workflowID })
+    }
+
+    private func currentResult(_ run: WorkflowSummary) -> String? {
+        if let result = taskPanel?.currentResult { return result }
+        guard run.taskPanelAvailable == true, let decision = run.decision,
+              decision.kind == "respond", !decision.context.isEmpty else { return nil }
+        return decision.context
     }
 
     var body: some View {
@@ -48,20 +61,25 @@ struct RunDetailView: View {
                             DesktopDecisionForm(
                                 workflow: run.id,
                                 form: decision,
-                                documents: run.documents ?? [],
-                                documentCount: run.artifactCount,
-                                openedDocument: $openedDocument
+                                presentedResult: currentResult(run)
                             )
                             .id(decision.token)
                         }
-                        if let documents = run.documents, !documents.isEmpty,
-                           run.decision?.kind != "decide" {
+                        if let documents = run.documents, !documents.isEmpty {
                             TaskDrawerSection("交付物", count: max(run.artifactCount, documents.count)) {
                                 TaskDocumentList(documents: documents, count: run.artifactCount, workflow: run.id, opened: $openedDocument)
                             }
                         }
-                        if let executions = run.executions {
-                            if !executions.isEmpty { executionHistory(executions) }
+                        if run.taskPanelAvailable == true {
+                            if let taskPanel, !taskPanel.history.isEmpty {
+                                executionHistory(taskPanel.history + earlierExecutions, supportsDetails: true)
+                            } else if let historyError, taskPanel == nil {
+                                Button("重新读取任务详情") { Task { await refreshTaskPanel() } }
+                                    .font(.footnote).tint(RTTheme.ink2)
+                                    .accessibilityHint(historyError)
+                            }
+                        } else if let executions = run.executions {
+                            if !executions.isEmpty { executionHistory(executions, supportsDetails: false) }
                         } else if !run.events.isEmpty {
                             timeline(run.events)
                         }
@@ -74,6 +92,9 @@ struct RunDetailView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .background(RTTheme.page)
+                .task(id: run.updatedAt) {
+                    if run.taskPanelAvailable == true { await refreshTaskPanel() }
+                }
             } else {
                 RTUnavailableState(title: "任务记录已不可用", illustration: .run)
                     .background(RTTheme.page)
@@ -94,11 +115,7 @@ struct RunDetailView: View {
                 title: run.taskTitle, avatar: run.primaryAvatar
             )
             if let objective = run.objective, !objective.isEmpty, objective != run.taskTitle {
-                Text(objective)
-                    .font(.subheadline)
-                    .foregroundStyle(RTTheme.ink2)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
+                taskProse(objective)
             }
             if let progress = run.progress {
                 ProgressView(value: progress) {
@@ -109,6 +126,12 @@ struct RunDetailView: View {
                 .font(.footnote)
                 .tint(RTTheme.color(for: run.tone))
                 .padding(.top, 4)
+            }
+            if let text = taskPanel?.stopReason {
+                Text(text).font(.subheadline).foregroundStyle(RTTheme.ink2).textSelection(.enabled)
+            }
+            if let result = currentResult(run) {
+                executionResult(result, execution: taskPanel?.currentExecution)
             }
             statusFooter(run)
             if let controlNotice {
@@ -121,6 +144,35 @@ struct RunDetailView: View {
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(RTTheme.line))
     }
 
+    @ViewBuilder
+    private func executionResult(_ result: String, execution: TaskExecutionSummary?) -> some View {
+        if let execution {
+            Button { openedDocument = execution.document(workflow: workflowID) } label: {
+                resultText(result)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("打开执行详情")
+        } else {
+            resultText(result).textSelection(.enabled)
+        }
+    }
+
+    private func resultText(_ result: String) -> some View {
+        taskProse(result)
+            .padding(.leading, 10)
+            .overlay(alignment: .leading) { Rectangle().fill(RTTheme.line2).frame(width: 2) }
+    }
+
+    private func taskProse(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(MarkdownBlock.parse(text).enumerated()), id: \.offset) { _, block in
+                MarkdownBlockView(block: block)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func statusFooter(_ run: WorkflowSummary) -> some View {
         let tags = RTTaskTags(status: run.status, statusLabel: run.statusLabel,
                              project: run.projectName ?? "", position: run.positionName,
@@ -130,13 +182,19 @@ struct RunDetailView: View {
             HStack(spacing: 8) {
                 tags.fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
-                taskControl(run).fixedSize(horizontal: true, vertical: false)
+                if showsTaskStatus(run) { taskControl(run).fixedSize(horizontal: true, vertical: false) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 tags
-                taskControl(run).frame(maxWidth: .infinity, alignment: .trailing)
+                if showsTaskStatus(run) { taskControl(run).frame(maxWidth: .infinity, alignment: .trailing) }
             }
         }
+    }
+
+    private func showsTaskStatus(_ run: WorkflowSummary) -> Bool {
+        if requestedControl != nil || run.taskControl?.phase != nil || run.taskControl?.action != nil { return true }
+        if let hidden = taskPanel?.hidePassiveStatus { return !hidden }
+        return run.taskPanelAvailable != true || run.decision?.kind != "respond"
     }
 
     @ViewBuilder
@@ -188,39 +246,92 @@ struct RunDetailView: View {
         return result
     }
 
-    private func executionHistory(_ executions: [TaskExecutionSummary]) -> some View {
-        TaskDrawerSection("执行记录") {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(executions) { execution in
-                    if execution.id != executions.first?.id {
-                        Divider()
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        let layout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                            : AnyLayout(HStackLayout(spacing: 8))
-                        layout {
-                            Text(execution.positionName ?? "任务执行")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            RTTaskStatusBadge(status: execution.status, label: execution.statusLabel, compact: true)
-                        }
-                        Text(execution.updatedAt, format: .dateTime.month().day().hour().minute())
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(RTTheme.ink2)
-                        if let summary = execution.summary {
-                            Text(summary)
-                                .font(.subheadline)
-                                .foregroundStyle(RTTheme.ink2)
-                                .lineSpacing(3)
-                                .textSelection(.enabled)
+    private func executionHistory(_ executions: [TaskExecutionSummary], supportsDetails: Bool) -> some View {
+        let visible = showingEarlierExecutions ? executions : Array(executions.prefix(3))
+        return TaskDrawerSection("执行记录") {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(visible) { execution in
+                        if execution.id != visible.first?.id { Divider() }
+                        if supportsDetails {
+                            Button { openedDocument = execution.document(workflow: workflowID) } label: {
+                                executionRow(execution).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            executionRow(execution)
                         }
                     }
                 }
+                .padding(12)
+                .background(RTTheme.card, in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(RTTheme.line))
+                if executions.count > 3 || hasEarlierExecutions {
+                    Button(showingEarlierExecutions ? "收起" : "查看全部") {
+                        withAnimation(.easeInOut(duration: 0.2)) { showingEarlierExecutions.toggle() }
+                    }
+                    .font(.footnote.weight(.medium)).tint(RTTheme.ink2)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if showingEarlierExecutions && hasEarlierExecutions {
+                    Button("加载更多") { Task { await loadEarlierExecutions(before: executions.last?.id) } }
+                        .font(.footnote).tint(RTTheme.ink2).disabled(loadingHistory)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if let historyError {
+                    Text(historyError).font(.footnote).foregroundStyle(RTTheme.sub)
+                }
             }
-            .padding(12)
-            .background(RTTheme.card, in: RoundedRectangle(cornerRadius: 11))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(RTTheme.line))
+        }
+    }
+
+    private func executionRow(_ execution: TaskExecutionSummary) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                Text(execution.title ?? execution.positionName ?? "任务执行")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RTTaskStatusBadge(status: execution.status, label: execution.statusLabel, compact: true)
+            }
+            HStack(spacing: 8) {
+                if let position = execution.positionName, execution.title != nil, position != execution.title {
+                    Text(position)
+                }
+                Text(execution.updatedAt, format: .dateTime.month().day().hour().minute()).monospacedDigit()
+            }
+            .font(.caption).foregroundStyle(RTTheme.ink2)
+            if let summary = execution.summary {
+                Text(summary).font(.subheadline).foregroundStyle(RTTheme.ink2).lineLimit(2)
+            }
+        }
+    }
+
+    private func refreshTaskPanel() async {
+        do {
+            let panel = try await model.readTaskPanel(workflow: workflowID)
+            guard !Task.isCancelled else { return }
+            if taskPanel?.history.map(\.id) != panel.history.map(\.id) { earlierExecutions = [] }
+            taskPanel = panel
+            if earlierExecutions.isEmpty { hasEarlierExecutions = panel.hasMore }
+            historyError = nil
+        } catch is CancellationError {
+        } catch {
+            if !Task.isCancelled { historyError = error.localizedDescription }
+        }
+    }
+
+    private func loadEarlierExecutions(before: String?) async {
+        guard let before, !loadingHistory else { return }
+        loadingHistory = true
+        defer { loadingHistory = false }
+        do {
+            let page = try await model.readTaskPanel(workflow: workflowID, before: before)
+            guard before == (earlierExecutions.last ?? taskPanel?.history.last)?.id else { return }
+            earlierExecutions.append(contentsOf: page.history)
+            hasEarlierExecutions = page.hasMore
+            historyError = nil
+        } catch {
+            historyError = error.localizedDescription
         }
     }
 
@@ -363,9 +474,7 @@ private struct DesktopDecisionForm: View {
     @EnvironmentObject private var model: AppModel
     let workflow: String
     let form: DesktopDecision
-    let documents: [TaskDocument]
-    let documentCount: Int
-    @Binding var openedDocument: TaskDocument?
+    let presentedResult: String?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choice = ""
     @State private var topic = ""
@@ -377,37 +486,40 @@ private struct DesktopDecisionForm: View {
     @State private var confirmed = false
     private var approval: Bool { form.kind == "decide" }
     private var selected: DesktopDecision.Option? { form.options.first { $0.label == choice } }
+    private var requiresChoice: Bool { form.options.contains { $0.inputMode != nil } }
     private var requiresOptionText: Bool {
         ["text", "fields_and_text"].contains(selected?.inputMode ?? "")
     }
     private var showsTextField: Bool {
-        form.kind != "resume_setup" && (approval || form.options.isEmpty || requiresOptionText)
+        form.kind != "resume_setup" && (approval || !requiresChoice || requiresOptionText)
     }
     private var visibleFields: [DesktopDecision.Field] {
         let keys = form.requiredFields + (selected?.configurationFields ?? [])
         return form.fields.filter { keys.contains($0.key) }
     }
+    private var submitTitle: String {
+        if let label = form.submitLabel { return label }
+        if form.options.isEmpty { return "回复并继续" }
+        if requiresChoice {
+            if requiresOptionText || !visibleFields.isEmpty { return "补充后继续" }
+        } else if form.configurationBefore == true {
+            return "补充后继续"
+        }
+        return "确认并继续"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(form.question).font(.body.weight(.semibold)).lineSpacing(3)
-                    .foregroundStyle(RTTheme.ink).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if !form.context.isEmpty && form.context != form.question {
-                    if form.context.count > 240 || form.context.contains("\n") {
-                        DisclosureGroup("补充说明") {
-                            contextText.padding(.vertical, 6)
-                        }
-                        .font(.subheadline).foregroundStyle(RTTheme.ink2).tint(RTTheme.sub)
-                    } else {
-                        contextText
-                    }
+                if !form.question.isEmpty, form.question != presentedResult {
+                    Text(form.question).font(.body.weight(.semibold)).lineSpacing(3)
+                        .foregroundStyle(RTTheme.ink).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                 }
-            }
-            if approval, !documents.isEmpty {
-                TaskDocumentList(documents: documents, count: documentCount, workflow: workflow, opened: $openedDocument)
+                if presentedResult == nil, !form.context.isEmpty, form.context != form.question {
+                    contextText
+                }
             }
 
             if !model.canAnswerDesktop || form.disabledReason != nil {
@@ -459,18 +571,27 @@ private struct DesktopDecisionForm: View {
                 Button {
                     submit(choice)
                 } label: {
-                    Text(form.submitLabel ?? (form.options.isEmpty ? "提交回复" : "确认并继续"))
-                        .frame(maxWidth: .infinity)
+                    Text(submitTitle)
                 }
                 .buttonStyle(DecisionButtonStyle(primary: true))
                 .disabled(!canSubmitDecision)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
     }
 
     private var responseField: some View {
         let prompt = selected?.responsePrompt ?? ""
-        let label = approval ? "审批说明（可选）" : requiresOptionText ? "填写说明" : "补充说明（可选）"
+        let label: String
+        if approval {
+            label = form.topics.isEmpty ? "决定说明" : "退回说明（选填）"
+        } else if requiresOptionText {
+            label = "填写说明"
+        } else if form.options.isEmpty {
+            label = "补充信息"
+        } else {
+            label = choice.isEmpty ? "输入自定义回答" : "补充说明（可选）"
+        }
         return VStack(alignment: .leading, spacing: 6) {
             if !prompt.isEmpty {
                 Text(prompt)
@@ -503,10 +624,10 @@ private struct DesktopDecisionForm: View {
     }
 
     private var canSubmitDecision: Bool {
-        guard form.options.isEmpty || selected != nil else { return false }
+        guard !requiresChoice || selected != nil else { return false }
         let hasText = !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if requiresOptionText && !hasText { return false }
-        return form.submitLabel != nil || hasText || !choice.isEmpty || !visibleFields.isEmpty
+        return form.kind == "resume_setup" || hasText || !choice.isEmpty || !visibleFields.isEmpty
     }
 
     private var contextText: some View {

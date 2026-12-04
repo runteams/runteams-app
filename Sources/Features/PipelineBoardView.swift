@@ -281,7 +281,7 @@ private struct BoardPositionCards: View {
 
     var body: some View {
         if position.tasks.isEmpty {
-            Text("空闲")
+            Text("暂无任务")
                 .font(.caption)
                 .foregroundStyle(RTTheme.sub)
                 .padding(.leading, 4)

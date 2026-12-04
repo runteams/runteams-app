@@ -95,9 +95,34 @@ struct TaskExecutionSummary: Codable, Identifiable, Hashable, Sendable {
     let state: String
     let summary: String?
     let updatedAt: Date
+    var title: String? = nil
+    var returnTo: String? = nil
 
     var status: String { WorkflowSummary.mobileStatus(for: state) }
-    var statusLabel: String { WorkflowSummary.label(for: status) }
+    var statusLabel: String {
+        switch state {
+        case "human_requested": return "曾请求人工处理"
+        case "human_handled": return "已人工处理"
+        case "handed_off": return "已交接"
+        case "returned": return returnTo.map { "已退回\($0)" } ?? "已退回"
+        default: return WorkflowSummary.label(for: status)
+        }
+    }
+
+    func document(workflow: String) -> TaskDocument {
+        TaskDocument(id: "\(workflow)/execution-\(id)", name: title ?? "执行详情", kind: "markdown",
+                     readable: true, size: 0, positionName: positionName ?? "", employeeName: "",
+                     revision: nil, revisedByHuman: nil, createdAt: nil)
+    }
+}
+
+struct MobileTaskPanel: Codable, Hashable, Sendable {
+    let currentResult: String?
+    let stopReason: String?
+    let currentExecution: TaskExecutionSummary?
+    let hidePassiveStatus: Bool?
+    let history: [TaskExecutionSummary]
+    let hasMore: Bool
 }
 
 struct DesktopTaskControl: Codable, Hashable, Sendable {
@@ -107,13 +132,13 @@ struct DesktopTaskControl: Codable, Hashable, Sendable {
 
         var title: String { self == .pause ? "暂停" : "继续" }
         var icon: String { self == .pause ? "pause.fill" : "play.fill" }
-        var progressTitle: String { self == .pause ? "正在暂停" : "正在继续" }
+        var progressTitle: String { self == .pause ? "正在暂停" : "正在恢复工作" }
     }
 
     enum Phase: String, Codable, Sendable {
         case pausing, resuming
 
-        var title: String { self == .pausing ? "正在暂停" : "正在继续" }
+        var title: String { self == .pausing ? "正在暂停" : "正在恢复工作" }
     }
 
     let action: Action?
@@ -121,16 +146,18 @@ struct DesktopTaskControl: Codable, Hashable, Sendable {
     let phase: Phase?
 }
 
-enum TaskListState: CaseIterable {
-    case attention, blocked, running, ready, paused, ended, historical
+enum TaskListState: String, CaseIterable {
+    case attention, blocked, running, ready, paused, interrupted, ended
+    case historical = "superseded"
 
     init(status: String, hasAction: Bool = false) {
         switch status {
         case "waiting": self = .attention
-        case "needs_input", "blocked", "interrupted": self = hasAction ? .attention : .blocked
+        case "needs_input", "blocked": self = hasAction ? .attention : .blocked
         case "running": self = .running
         case "queued", "retry_wait", "idle": self = .ready
         case "paused": self = .paused
+        case "interrupted": self = .interrupted
         case "failed": self = hasAction ? .attention : .ended
         case "succeeded", "cancelled": self = .ended
         case "superseded": self = .historical
@@ -145,6 +172,7 @@ enum TaskListState: CaseIterable {
         case .running: return "运行中"
         case .ready: return "等待开始"
         case .paused: return "已暂停"
+        case .interrupted: return "已中断"
         case .ended: return "已结束"
         case .historical: return "历史结果"
         }
@@ -155,6 +183,7 @@ enum TaskListState: CaseIterable {
         case .attention: return "needs_input"
         case .blocked: return "blocked"
         case .ready: return "queued"
+        case .interrupted: return "interrupted"
         default: return status
         }
     }
@@ -183,6 +212,8 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
     var objective: String? = nil
     var executions: [TaskExecutionSummary]? = nil
     var taskControl: DesktopTaskControl? = nil
+    var desktopListState: String? = nil
+    var taskPanelAvailable: Bool? = nil
 
     var primaryAvatar: TaskAvatarReference? {
         (pipelineAvatar ?? employeeAvatar)?.onWorkflow(id)
@@ -193,7 +224,9 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
     }
 
     var listState: TaskListState {
-        TaskListState(status: status, hasAction: decision != nil || taskControl?.action == .continueExecution)
+        if let desktopListState, let state = TaskListState(rawValue: desktopListState) { return state }
+        if status == "needs_input", taskControl?.action == .continueExecution { return .interrupted }
+        return TaskListState(status: status, hasAction: decision != nil || taskControl?.action == .continueExecution)
     }
 
     var statusLabel: String {
@@ -270,6 +303,8 @@ struct TaskDocument: Codable, Identifiable, Hashable, Sendable {
     var downloadable: Bool? = nil
     var fileExtension: String? = nil
 
+    var isTaskReport: Bool { id.hasSuffix("/report") }
+
     var sizeLabel: String {
         if size < 1024 { return "\(size) B" }
         if size < 1024 * 1024 { return String(format: "%.1f KB", Double(size) / 1024) }
@@ -340,6 +375,8 @@ struct PipelinePosition: Codable, Identifiable, Hashable, Sendable {
     var summary: String
     var tasks: [WorkflowTask]
     var avatar: TaskAvatarReference? = nil
+    var kind: String? = nil
+    var employeeKey: String? = nil
 }
 
 struct PipelineBoard: Codable, Identifiable, Hashable, Sendable {
@@ -351,12 +388,27 @@ struct PipelineBoard: Codable, Identifiable, Hashable, Sendable {
     var avatar: TaskAvatarReference? = nil
 
     var employees: [PipelinePosition] {
+        var configured: [PipelinePosition] = []
+        var indexes: [String: Int] = [:]
         var names: Set<String> = []
-        return positions.filter { position in
+        for position in positions {
+            if let kind = position.kind {
+                guard kind == "employee" else { continue }
+                let key = position.employeeKey ?? position.id
+                if let index = indexes[key] {
+                    if configured[index].avatar == nil { configured[index].avatar = position.avatar }
+                } else {
+                    indexes[key] = configured.count
+                    configured.append(position)
+                }
+                continue
+            }
             let name = position.employeeName.trimmingCharacters(in: .whitespacesAndNewlines)
-            if name.isEmpty { return position.avatar != nil }
-            return names.insert(name).inserted
+            if name.isEmpty ? position.avatar != nil : names.insert(name).inserted {
+                configured.append(position)
+            }
         }
+        return configured
     }
 
     var taskCount: Int { positions.reduce(0) { $0 + $1.tasks.count } }
@@ -434,6 +486,7 @@ struct DesktopDecision: Codable, Hashable, Sendable {
     let options, topics: [Option]
     let requiredFields: [String]
     let fields: [Field]
+    var configurationBefore: Bool? = nil
 }
 
 enum DecisionValue: Codable, Hashable, Sendable {

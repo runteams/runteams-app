@@ -109,7 +109,6 @@ struct ActivityView: View {
     }
 
     private var workflows: [WorkflowSummary] { model.snapshot?.workflows ?? [] }
-    private var interventions: [Intervention] { model.snapshot?.interventions ?? [] }
 
     private func shows(_ state: TaskListState) -> Bool {
         switch filter {
@@ -155,9 +154,6 @@ struct ActivityView: View {
 
     private func runRows(_ runs: [WorkflowSummary], state: TaskListState) -> some View {
         ForEach(runs) { run in
-            let repeatsStatus = [run.statusLabel, "任务\(run.statusLabel)", state.title].contains(run.recentUpdate)
-            let reason = state == .attention || state == .blocked
-                ? interventions.first { $0.workflowID == run.id }?.reason : nil
             RunDetailLink(workflowID: run.id) {
                 RTTaskRow(
                     status: state.badgeStatus(applyingTo: run.status),
@@ -168,7 +164,7 @@ struct ActivityView: View {
                     pipeline: run.pipelineName,
                     position: run.positionName,
                     timestamp: (run.updatedAt ?? run.finishedAt ?? run.startedAt).rtRelative,
-                    summary: reason ?? run.objective ?? (repeatsStatus ? "" : run.recentUpdate)
+                    summary: run.objective ?? ""
                 )
             }
             .buttonStyle(.plain)

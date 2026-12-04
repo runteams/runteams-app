@@ -237,6 +237,7 @@ actor RelayMobileService: RunTeamsServing {
         let error: String?
         let document: MobileDocumentContent?
         let avatar: AvatarReceipt?
+        let taskPanel: MobileTaskPanel?
     }
     private struct AvatarReceipt: Decodable {
         let digest: String
@@ -314,11 +315,21 @@ actor RelayMobileService: RunTeamsServing {
     func readDocument(documentID: String, offset: Int) async throws -> MobileDocumentContent {
         let parts = documentID.components(separatedBy: "/")
         guard parts.count == 2 else { throw RunTeamsServiceError.invalidResponse }
-        let request = TaskRequest(kind: "document", workflow: parts[0], target: documentID, offset: offset)
-        let storage = "document-" + MobileDeployment.digest(documentID) + "-" + String(offset)
+        let execution = parts[1].hasPrefix("execution-")
+        let request = TaskRequest(kind: execution ? "execution" : "document", workflow: parts[0],
+                                  target: execution ? String(parts[1].dropFirst("execution-".count)) : documentID,
+                                  offset: offset)
+        let storage = execution ? nil : "document-" + MobileDeployment.digest(documentID) + "-" + String(offset)
         let result = try await exchange(request, storageToken: storage)
         guard let document = result.document else { throw RunTeamsServiceError.invalidResponse }
         return document
+    }
+
+    func readTaskPanel(workflow: String, before: String? = nil) async throws -> MobileTaskPanel {
+        let request = TaskRequest(kind: "task_panel", workflow: workflow, target: before ?? "")
+        let result = try await exchange(request, storageToken: nil)
+        guard let panel = result.taskPanel else { throw RunTeamsServiceError.invalidResponse }
+        return panel
     }
 
     func readAvatar(_ reference: TaskAvatarReference) async throws -> Data {
@@ -487,7 +498,7 @@ extension RelayMobileService {
         let metadata = directory.appending(path: "version.json")
         let partial = directory.appending(path: "partial")
         let saved = (try? Data(contentsOf: metadata)).flatMap { try? JSONDecoder().decode(SavedFile.self, from: $0) }
-        if let saved {
+        if let saved, !document.isTaskReport {
             let ready = directory.appending(path: "file").appending(path: saved.name)
             if fileSize(ready) == saved.size {
                 try? files.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)

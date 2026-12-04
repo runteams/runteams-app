@@ -98,8 +98,14 @@ struct CompanionEnvelope: Decodable {
 
 private struct CompanionSnapshot: Decodable {
     struct Pipeline: Decodable {
+        struct Column: Decodable {
+            let key, name, kind: String
+            let recordsOnly: Bool?
+            let employeeKey: String?
+        }
         let id, name, revision: String
         let aliases: [String]?
+        let columns: [Column]?
     }
 
     struct Run: Decodable {
@@ -115,26 +121,11 @@ private struct CompanionSnapshot: Decodable {
         let executions: [TaskExecutionSummary]?
         let taskControl: DesktopTaskControl?
         let taskContinuation: String?
+        let listState, boardCursorKey: String?
+        let taskPanelAvailable: Bool?
         var boardID: String? { pipelineKey ?? pipelineId.map { String($0) } }
         var positionLabel: String { positionName.flatMap { $0.isEmpty ? nil : $0 } ?? employee }
-        var requiresAttention: Bool { ["needs_human", "needs_approval", "blocked"].contains(state) }
-
-        var boardSummary: String {
-            guard requiresAttention else { return "" }
-            let status = desktopStatus ?? WorkflowSummary.label(for: WorkflowSummary.mobileStatus(for: state))
-            let candidates: [String?]
-            if state == "blocked" {
-                let latest = executions?.first
-                let stopped = latest.flatMap { execution in
-                    ["blocked", "needs_human", "failed", "interrupted"].contains(execution.state) ? execution.summary : nil
-                }
-                candidates = [decision?.context, decision?.question, stopped]
-            } else {
-                candidates = [decision?.question, decision?.context]
-            }
-            return candidates.compactMap { $0?.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-                .first { !$0.isEmpty && $0 != title && $0 != status } ?? ""
-        }
+        var requiresAttention: Bool { workflow.listState == .attention }
 
         var workflow: WorkflowSummary {
             let status = WorkflowSummary.mobileStatus(for: state)
@@ -147,7 +138,8 @@ private struct CompanionSnapshot: Decodable {
                 startedAt:createdAt,finishedAt:closed ? updatedAt : nil,artifactCount:artifactCount ?? 0,events:events ?? [],
                 updatedAt:updatedAt,desktopStatus:desktopStatus,decision:decision,documents:documents,
                 pipelineAvatar: pipelineAvatar, employeeAvatar: employeeAvatar, projectName: projectName,
-                objective: objective, executions: executions, taskControl: control)
+                objective: objective, executions: executions, taskControl: control,
+                desktopListState: listState, taskPanelAvailable: taskPanelAvailable)
         }
     }
     let host: String
@@ -161,15 +153,35 @@ private struct CompanionSnapshot: Decodable {
         let pipelineRuns = Dictionary(grouping: runs.filter { $0.boardID != nil }) { $0.boardID! }
         let boards = (pipelines ?? []).map { pipeline in
             let items = ([pipeline.id] + (pipeline.aliases ?? [])).flatMap { pipelineRuns[$0] ?? [] }
-            let positions = Dictionary(grouping: items, by: \.cursorKey).map { key, rows in
-                PipelinePosition(id: key, name: rows.map(\.positionLabel).first(where: { !$0.isEmpty }) ?? "待分配", employeeName: rows.first?.employee ?? "",
+            let grouped = Dictionary(grouping: items) { $0.boardCursorKey ?? $0.cursorKey }
+            func position(_ key: String, name: String, rows: [Run],
+                          kind: String? = nil, employeeKey: String? = nil) -> PipelinePosition {
+                PipelinePosition(id: key, name: name, employeeName: rows.first?.employee ?? "",
                     summary: "", tasks: rows.map { run in
-                        WorkflowTask(id: run.id, title: run.title, summary: run.boardSummary,
+                        WorkflowTask(id: run.id, title: run.title, summary: run.objective ?? "",
                             status: WorkflowSummary.mobileStatus(for: run.state), progress: nil, updatedAt: run.updatedAt,
                             artifactCount: run.artifactCount ?? 0, documents: run.documents, records: [],
                             desktopStatus: run.desktopStatus, projectName: run.projectName?.trimmingCharacters(in: .whitespacesAndNewlines))
-                    }, avatar: rows.lazy.compactMap { $0.employeeAvatar?.onWorkflow($0.id) }.first)
-            }.sorted { $0.id < $1.id }
+                    }, avatar: rows.lazy.compactMap { $0.employeeAvatar?.onWorkflow($0.id) }.first,
+                    kind: kind, employeeKey: employeeKey)
+            }
+            let positions: [PipelinePosition]
+            if let columns = pipeline.columns {
+                positions = columns.compactMap { column in
+                    var rows = grouped[column.key] ?? []
+                    if column.kind == "done", column.recordsOnly == true {
+                        rows.removeAll { $0.state == "completed" }
+                        if rows.isEmpty { return nil }
+                    }
+                    return position(column.key, name: column.name, rows: rows,
+                                    kind: column.kind, employeeKey: column.employeeKey)
+                }
+            } else {
+                positions = grouped.keys.sorted().map { key in
+                    let rows = grouped[key] ?? []
+                    return position(key, name: rows.map(\.positionLabel).first { !$0.isEmpty } ?? "待分配", rows: rows)
+                }
+            }
             return PipelineBoard(id: pipeline.id, name: pipeline.name, revision: pipeline.revision,
                 access: .readOnly, positions: positions,
                 avatar: items.lazy.compactMap { $0.pipelineAvatar?.onWorkflow($0.id) }.first)
@@ -181,7 +193,8 @@ private struct CompanionSnapshot: Decodable {
         let attention = runs.filter(\.requiresAttention).map { run in
             Intervention(id:"workflow:" + run.id,workflowId:Int(run.id),kind:run.state == "needs_human" ? "information" : run.state == "needs_approval" ? "approval" : "blocked",
                 title:run.workflow.statusLabel,
-                reason: run.decision?.question ?? "请在电脑上处理。", taskTitle: run.title)
+                reason: [run.decision?.question, run.decision?.context].compactMap { $0 }.first { !$0.isEmpty }
+                    ?? "请在电脑上处理。", taskTitle: run.title)
         }
         return DashboardSnapshot(schemaVersion:1,snapshotVersion:version,
             account:AccountSummary(name:account.name,email:account.email,plan:account.plan),
