@@ -448,7 +448,6 @@ struct DashboardSnapshot: Codable, Equatable, Sendable {
     var activity: [ActivitySummary]
     var syncedAt: Date
     var companionHostID: String? = nil
-    var companionReadRequests: Bool? = nil
     var companionAllowsControl: Bool? = nil
 
     var activeWorkflows: [WorkflowSummary] { workflows.filter(\.isActive) }
