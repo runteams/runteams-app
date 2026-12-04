@@ -6,8 +6,6 @@
 	<string>Light</string>
 	<key>NSCameraUsageDescription</key>
 	<string>扫描电脑上的 RunTeams 配对二维码。</string>
-	<key>RunTeamsPushEnvironment</key>
-	<string>$(APNS_ENVIRONMENT)</string>
 	<key>CFBundleDisplayName</key>
 	<string>RunTeams</string>
 	<key>CFBundleExecutable</key>

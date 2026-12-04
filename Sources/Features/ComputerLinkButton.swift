@@ -74,13 +74,7 @@ struct ComputerLinkButton<Label: View>: View {
                 isBusy = true
                 Task {
                     defer { isBusy = false }
-                    let connected: Bool
-                    if model.signedInAccount == nil {
-                        connected = await model.pairWithoutAccount(payload)
-                    } else {
-                        connected = await model.connectComputer(payload)
-                    }
-                    if connected { onConnected() }
+                    if await model.connectComputer(payload) { onConnected() }
                 }
             }, onUnavailable: {
                 sheet = nil

@@ -86,15 +86,13 @@ struct RootView: View {
         .onChange(of: model.selectedWorkspaceID) { _, _ in
             resetTaskNavigation()
         }
-        .onChange(of: model.signedInAccount?.id) { _, account in
-            if account == nil {
-                selection = .tasks
-                resetTaskNavigation()
-            }
+        .onChange(of: model.dashboardSessionID) { previous, current in
+            if previous != nil { resetTaskNavigation() }
+            if current == nil { selection = .tasks }
         }
         .task(id: autoRefreshKey) {
             guard scenePhase == .active,
-                  model.signedInAccount != nil else { return }
+                  model.dashboardSessionID != nil else { return }
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(model.hasMobileAppAccess ? 8 : 45))
@@ -104,8 +102,8 @@ struct RootView: View {
                 await model.refreshInBackground()
             }
         }
-        .task(id: "account:\(model.signedInAccount?.id ?? "signed-out"):\(model.hasMobileAppAccess)") {
-            guard !MobileDeployment.pushEnvironment.isEmpty, model.signedInAccount != nil, model.hasMobileAppAccess else { return }
+        .task(id: "account:\(model.dashboardSessionID ?? "signed-out"):\(model.hasMobileAppAccess)") {
+            guard !MobileDeployment.pushEnvironment.isEmpty, model.dashboardSessionID != nil, model.hasMobileAppAccess else { return }
             await notifications.refresh()
             if notifications.authorizationStatus == .notDetermined {
                 await notifications.requestAuthorization()
@@ -118,8 +116,9 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .runTeamsDidRegisterPushToken)) { note in
-            guard let token = note.object as? String else { return }
-            Task { await model.updatePushToken(token, environment: MobileDeployment.pushEnvironment) }
+            let environment = MobileDeployment.pushEnvironment
+            guard !environment.isEmpty, let token = note.object as? String else { return }
+            Task { await model.updatePushToken(token, environment: environment) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .runTeamsDidReceivePush).receive(on: DispatchQueue.main)) { note in
             guard let route = note.object as? PushRoute else { return }
@@ -178,7 +177,7 @@ struct RootView: View {
     }
 
     private var desktopConnectionView: some View {
-        let hasSession = model.signedInAccount != nil
+        let hasSession = model.dashboardSessionID != nil
         let needsPairing = !hasSession || (model.isDeviceSession && model.connectionNotice != nil)
         return RTCenteredState {
             VStack(spacing: 16) {
@@ -250,9 +249,9 @@ struct RootView: View {
         in section: AppSection,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        if model.authState == .restoring {
+        if model.isRestoringAccount {
             restoringAccountView
-        } else if model.signedInAccount == nil {
+        } else if model.dashboardSessionID == nil {
             if section == .tasks {
                 desktopConnectionView
             } else {
@@ -447,12 +446,12 @@ struct RootView: View {
         @unknown default: phase = "unknown"
         }
         // Entitlement refresh must not cancel the task that is performing it.
-        return "\(phase):\(model.signedInAccount?.id ?? "signed-out")"
+        return "\(phase):\(model.dashboardSessionID ?? "signed-out")"
     }
 
 
     private func openPush(_ route: PushRoute) {
-        guard case .signedIn = model.authState else {
+        guard model.dashboardSessionID != nil else {
             pendingOpenPush = route
             return
         }

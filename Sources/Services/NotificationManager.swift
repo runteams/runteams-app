@@ -170,7 +170,7 @@ final class RunTeamsAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
             let previous = model.snapshot?.snapshotVersion
             if model.authState == .restoring {
                 await model.bootstrap()
-            } else if model.signedInAccount != nil {
+            } else if model.dashboardSessionID != nil {
                 await model.refreshInBackground()
             }
             guard !Task.isCancelled else { return }
@@ -178,7 +178,7 @@ final class RunTeamsAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
             if let snapshot = model.snapshot, let host = snapshot.companionHostID, model.canUseLiveActivities {
                 if changed { await liveActivities.reconcile(snapshot: snapshot, hostId: host, allowStart: false) }
             } else {
-                if model.authState != .restoring && !model.isMobileAccessPending { await liveActivities.endAll() }
+                if !model.isRestoringAccount && !model.isMobileAccessPending { await liveActivities.endAll() }
             }
             guard !Task.isCancelled else { return }
             deadline?.cancel()
@@ -250,7 +250,7 @@ final class NotificationManager: ObservableObject {
     }
 
     private func registerForRemoteNotificationsIfAuthorized() {
-        guard isAuthorized else { return }
+        guard !MobileDeployment.pushEnvironment.isEmpty, isAuthorized else { return }
         UIApplication.shared.registerForRemoteNotifications()
     }
 }

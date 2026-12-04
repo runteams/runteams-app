@@ -73,11 +73,13 @@ final class LocalConnectionTests: XCTestCase {
         let setup = try await fixture("fixture", as: PairingFixture.self)
         let model = AppModel()
         await model.bootstrap()
-        if model.isDeviceSession { await model.signOut() }
+        if model.isDeviceSession { await model.disconnectComputer() }
 
-        let paired = await model.pairWithoutAccount(setup.code)
+        let paired = await model.connectComputer(setup.code)
         XCTAssertTrue(paired, model.commandErrorMessage ?? "")
         XCTAssertTrue(model.isDeviceSession)
+        XCTAssertNil(model.signedInAccount)
+        XCTAssertFalse(model.canLogIn)
 
         let reopened = AppModel()
         await reopened.bootstrap()
@@ -146,7 +148,7 @@ final class LocalConnectionTests: XCTestCase {
         let finished = try await waitForDesktopTask(reopened) { $0.decision == nil }
         XCTAssertEqual(finished.id, blocked.id)
 
-        await reopened.signOut()
+        await reopened.disconnectComputer()
         let disconnected = AppModel()
         await disconnected.bootstrap()
         XCTAssertEqual(disconnected.authState, .signedOut)

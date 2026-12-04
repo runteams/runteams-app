@@ -30,7 +30,7 @@ private struct MobileWindow: View {
             }
             .task { await notifications.activate() }
             .task(id: "push-start:\(model.signedInAccount?.id ?? "signed-out"):\(model.canUseLiveActivities)") {
-                guard model.signedInAccount != nil,
+                guard !MobileDeployment.pushEnvironment.isEmpty, model.signedInAccount != nil,
                       model.canUseLiveActivities, model.snapshot?.companionHostID == nil else { return }
                 await liveActivities.observePushToStartTokens(
                     environment: MobileDeployment.pushEnvironment
@@ -41,7 +41,7 @@ private struct MobileWindow: View {
                 }
             }
             .task(id: "activities:\(model.signedInAccount?.id ?? "signed-out"):\(model.canUseLiveActivities)") {
-                guard model.signedInAccount != nil,
+                guard !MobileDeployment.pushEnvironment.isEmpty, model.signedInAccount != nil,
                       model.canUseLiveActivities, model.snapshot?.companionHostID == nil else { return }
                 await liveActivities.observeActivityTokens(
                     environment: MobileDeployment.pushEnvironment
@@ -56,10 +56,10 @@ private struct MobileWindow: View {
                 }
             }
             .task(id: liveActivitySnapshotKey) {
-                guard scenePhase == .active, model.authState != .restoring, !model.isMobileAccessPending else { return }
+                guard scenePhase == .active, !model.isRestoringAccount, !model.isMobileAccessPending else { return }
                 guard let snapshot = model.snapshot,
                       let hostID = snapshot.companionHostID,
-                      model.signedInAccount != nil, model.canUseLiveActivities else {
+                      model.dashboardSessionID != nil, model.canUseLiveActivities else {
                     await liveActivities.endAll()
                     return
                 }
@@ -67,19 +67,19 @@ private struct MobileWindow: View {
             }
             .task(id: liveActivityAcknowledgmentKey) {
                 guard scenePhase == .active,
-                      model.signedInAccount != nil,
+                      model.dashboardSessionID != nil,
                       model.snapshot != nil else { return }
                 await model.acknowledgeLiveActivities()
             }
     }
 
     private var liveActivitySnapshotKey: String {
-        let account = model.authState == .restoring ? "restoring" : model.signedInAccount?.id ?? "signed-out"
+        let account = model.isRestoringAccount ? "restoring" : model.dashboardSessionID ?? "signed-out"
         return "\(scenePhase):\(account):\(model.isMobileAccessPending):\(model.snapshot?.companionHostID ?? "none"):\(model.snapshot?.snapshotVersion ?? 0):\(model.canUseLiveActivities)"
     }
 
     private var liveActivityAcknowledgmentKey: String {
-        "\(scenePhase):\(model.signedInAccount?.id ?? "signed-out"):\(model.snapshot?.snapshotVersion ?? 0)"
+        "\(scenePhase):\(model.dashboardSessionID ?? "signed-out"):\(model.snapshot?.snapshotVersion ?? 0)"
     }
 
 }

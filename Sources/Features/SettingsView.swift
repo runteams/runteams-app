@@ -8,7 +8,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Group {
-                if let account = model.signedInAccount, !model.isDeviceSession {
+                if let account = model.signedInAccount {
                     Section {
                         LabeledContent {
                             Text(account.email)
@@ -57,19 +57,24 @@ struct SettingsView: View {
                     }
                 }
 
-                if model.signedInAccount != nil {
+                if model.hasPairedDevice || model.signedInAccount != nil {
                     Section {
-                        Button(role: .destructive) {
-                            Task { await model.signOut() }
-                        } label: {
-                            if model.isDeviceSession {
+                        if model.hasPairedDevice {
+                            Button(role: .destructive) {
+                                Task { await model.disconnectComputer() }
+                            } label: {
                                 settingsLabel("断开连接", icon: "xmark.circle")
-                            } else {
+                            }
+                        }
+                        if model.signedInAccount != nil {
+                            Button(role: .destructive) {
+                                Task { await model.signOut() }
+                            } label: {
                                 settingsLabel("退出登录", icon: "rectangle.portrait.and.arrow.right")
                             }
                         }
-                        .disabled(model.isAuthenticating)
                     }
+                    .disabled(model.isAuthenticating)
                 }
             }
             .listRowBackground(RTTheme.card)
