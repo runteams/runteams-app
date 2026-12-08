@@ -616,18 +616,7 @@ final class AppModel: ObservableObject {
         if !usesInjectedService { accountClient = accountService(account, authService) }
         authState = .signedIn(account)
         let refreshedAccount = await refreshAccountEntitlements()
-        if wasDevice && !isDeviceSession {
-            workspaceRequestID = UUID()
-            refreshScope = nil
-            LiveActivityKeyStore.clearAll()
-            registeredPushToken = nil
-            lastPushAttempt = .distantPast
-            commandError = nil
-            generalError = nil
-            connectionError = nil
-            snapshot = nil
-            isWaitingForDesktop = false
-        }
+        if wasDevice && !isDeviceSession { resetDashboard() }
         if hasMobileAppAccess, refreshedAccount || isDeviceSession {
             await load()
             await syncPendingLiveActivityTokens()
