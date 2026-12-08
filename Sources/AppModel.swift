@@ -92,8 +92,22 @@ final class AppModel: ObservableObject {
         return account
     }
 
-    var hasPairedDevice: Bool { pairedDevice != nil }
-    var isDeviceSession: Bool { hasPairedDevice && selectedWorkspaceID.isEmpty }
+    private var hasUpgradedAccountAccess: Bool {
+        guard signedInAccount != nil else { return usesInjectedService }
+        if usesInjectedService { return true }
+        guard let entitlements = accountEntitlements else { return false }
+        return entitlements.includes("mobile.control") || entitlements.includes("mobile.live_activity")
+    }
+
+    private var pairedAccountRelay: RelayMobileService? {
+        guard !isDeviceSession, selectedWorkspaceID.isEmpty,
+              let relay = accountClient as? RelayMobileService,
+              relay.hasPairedComputer else { return nil }
+        return relay
+    }
+
+    var hasPairedDevice: Bool { pairedDevice != nil || pairedAccountRelay != nil }
+    var isDeviceSession: Bool { pairedDevice != nil && selectedWorkspaceID.isEmpty && !hasUpgradedAccountAccess }
     var dashboardSessionID: String? { isDeviceSession ? Self.deviceAccount.id : signedInAccount?.id }
     var isRestoringAccount: Bool { !isDeviceSession && authState == .restoring }
 
@@ -278,16 +292,26 @@ final class AppModel: ObservableObject {
     }
 
     func disconnectComputer() async {
-        guard let pairedDevice, !isAuthenticating else { return }
+        let accountRelay = pairedAccountRelay
+        guard (pairedDevice != nil || accountRelay != nil), !isAuthenticating else { return }
         isAuthenticating = true
         defer { isAuthenticating = false }
-        let wasActive = isDeviceSession
-        try? await pairedDevice.revokeDevice()
-        self.pairedDevice = nil
-        UserDefaults.standard.removeObject(forKey: Self.deviceSessionKey)
-        if wasActive {
+        let wasDevice = isDeviceSession
+        if let accountRelay {
+            try? await accountRelay.revokeDevice()
+        }
+        if let pairedDevice {
+            try? await pairedDevice.revokeDevice()
+            self.pairedDevice = nil
+            UserDefaults.standard.removeObject(forKey: Self.deviceSessionKey)
+        }
+        objectWillChange.send()
+        if wasDevice {
             resetDashboard()
             if hasMobileAppAccess { await load() }
+        } else if accountRelay != nil {
+            resetDashboard()
+            isWaitingForDesktop = true
         }
     }
 
@@ -529,9 +553,11 @@ final class AppModel: ObservableObject {
     }
 
     private func activateAccount(_ account: AccountIdentity) async {
+        let wasDevice = isDeviceSession
         if !usesInjectedService { accountClient = accountService(account, authService) }
         authState = .signedIn(account)
         let refreshedAccount = await refreshAccountEntitlements()
+        if wasDevice && !isDeviceSession { resetDashboard() }
         if hasMobileAppAccess, refreshedAccount || isDeviceSession {
             await load()
             await syncPendingLiveActivityTokens()

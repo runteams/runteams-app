@@ -132,8 +132,12 @@ actor RelayMobileService: RunTeamsServing {
         try await workspace?.fetchEntitlements(workspaceID: organizationID)
     }
 
-    private var keychainItem: String {
+    nonisolated private var keychainItem: String {
         "relay-v1-" + MobileDeployment.digest(storageScope + "|" + account.id)
+    }
+
+    nonisolated var hasPairedComputer: Bool {
+        SecureStore.read(account: keychainItem) != nil
     }
 
     func connect(_ code: String) async throws {

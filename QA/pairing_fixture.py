@@ -29,6 +29,7 @@ def main():
 
 def run(root):
     from runteams_core.application.local_application import LocalApplication
+    from runteams_core.employees.employee_references import source_reference
     from runteams_core.pipelines import pipeline_references, source_pipeline_flow
     from runteams_core.storage.repository import utc_now
     from runteams_core.work.device_work import DeviceWorkStorage
@@ -75,9 +76,10 @@ def run(root):
             storage.initialize()
             directory = app.runtime.work_core().root / "artifacts"
             reference = pipeline_references.reference("a" * 64, "pipelines/qa.json")
+            employee_reference = source_reference("a" * 64, "employees/qa.json")
             avatar = b'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" rx="56" fill="#407f72"/><circle cx="128" cy="128" r="55" fill="#e5f4e8"/></svg>'
             frozen = {
-                "employee_reference": {},
+                "employee_reference": employee_reference,
                 "employee": {"name": "验收员工", "avatar": "preset:colleague:colleague-001"},
                 "pipeline_work": {"reference": reference, "position_key": "confirm", "asset": {
                     "pipeline": graph, "avatar": "assets/team.svg", "avatar_file": {
@@ -98,7 +100,7 @@ def run(root):
                 now = utc_now()
                 task = db.execute(
                     "INSERT INTO tasks(employee_reference,title,payload_json,state,created_at,updated_at)"
-                    " VALUES('{}','局域网直连验收','{}','blocked',?,?)", (now, now),
+                    " VALUES(?,'局域网直连验收','{}','blocked',?,?)", (json.dumps(employee_reference), now, now),
                 ).lastrowid
                 workflow = db.execute(
                     "INSERT INTO workflow_runs(task_id,state,cursor_key,snapshot_json,created_at,updated_at)"
@@ -106,7 +108,8 @@ def run(root):
                 ).lastrowid
                 employee_run = db.execute(
                     "INSERT INTO employee_runs(workflow_run_id,position_key,attempt,state,input_json,output_json,created_at,updated_at)"
-                    " VALUES(?,'confirm',1,'completed','{}','{}',?,?)", (workflow, now, now),
+                    " VALUES(?,'confirm',1,'completed',?,'{}',?,?)",
+                    (workflow, json.dumps({"employee_reference": employee_reference}), now, now),
                 ).lastrowid
                 directory.mkdir(parents=True, exist_ok=True)
                 file = directory / "review.zip"
@@ -116,7 +119,8 @@ def run(root):
                     file_digest = hashlib.file_digest(stream, "sha256").hexdigest()
                 db.execute("INSERT INTO artifacts(employee_run_id,name,ref,meta_json,created_at) VALUES(?,?,?,?,?)",
                            (employee_run, "验收附件", str(file),
-                            json.dumps({"purpose": "attachment", "path": "review.zip", "size": file.stat().st_size}), now))
+                            json.dumps({"purpose": "attachment", "path": "review.zip", "size": file.stat().st_size,
+                                        "employee_reference": employee_reference}), now))
         with (
             patch.object(source_pipeline_flow.control, "read", return_value={"status": "running"}),
             patch.object(source_pipeline_flow.work, "work", return_value={}),

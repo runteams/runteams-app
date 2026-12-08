@@ -103,9 +103,9 @@ final class LocalConnectionTests: XCTestCase {
         XCTAssertEqual(attachment.downloadable, true)
         XCTAssertFalse(attachment.readable)
         let listed = try await reopened.listTaskFiles(workflow: blocked.id, before: nil)
-        XCTAssertTrue(listed.items.contains(attachment))
+        let attachmentIndex = try XCTUnwrap(listed.items.firstIndex(of: attachment))
         let older = try await reopened.listTaskFiles(workflow: blocked.id, before: attachment.id)
-        XCTAssertTrue(older.items.isEmpty)
+        XCTAssertEqual(older.items, Array(listed.items.suffix(from: attachmentIndex + 1)))
         let firstChunk = expectation(description: "收到首个文件分块")
         let interrupted = Task {
             try await reopened.downloadTaskFile(attachment) { received, _ in
