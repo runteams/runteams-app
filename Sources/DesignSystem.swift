@@ -330,7 +330,7 @@ struct RTTaskStatusIcon: View {
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 14
 
     private enum Glyph: String {
-        case dots = "circle.grid.3x3.fill"
+        case dots
         case bell = "bell"
         case clock = "clock"
         case retry = "arrow.clockwise"
@@ -372,16 +372,16 @@ struct RTTaskStatusIcon: View {
         let animates = !reduceMotion && scenePhase == .active
         Group {
             switch glyph {
-            case .dots, .bell, .clock, .retry:
+            case .dots:
+                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animates)) { context in
+                    runningDots(time: context.date.timeIntervalSinceReferenceDate, animates: animates)
+                }
+            case .bell, .clock, .retry:
                 TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animates)) { context in
                     let time = context.date.timeIntervalSinceReferenceDate
-                    if glyph == .dots {
-                        runningDots(time: time, animates: animates)
-                    } else {
-                        symbol(glyph)
-                            .rotationEffect(.degrees(animates ? rotation(glyph, time: time) : 0),
-                                            anchor: glyph == .bell ? .top : .center)
-                    }
+                    symbol(glyph)
+                        .rotationEffect(.degrees(animates ? rotation(glyph, time: time) : 0),
+                                        anchor: glyph == .bell ? .top : .center)
                 }
             case .failure:
                 symbol(glyph).symbolEffect(.pulse, options: .repeat(2), isActive: animates)
@@ -399,25 +399,42 @@ struct RTTaskStatusIcon: View {
             .font(.system(size: size - 1, weight: .medium))
     }
 
+    // Match the geometry and cycle in Core's work-status.css.
+    private static let dotPeriod = 1.4
+    private static let dotOffsets = [0.0, 1.05, 0.35, 0.7]
+    private static let dotEase = UnitCurve.bezier(
+        startControlPoint: .init(x: 0.4, y: 0), endControlPoint: .init(x: 0.2, y: 1)
+    )
+
     private func runningDots(time: TimeInterval, animates: Bool) -> some View {
         Canvas { context, size in
             let unit = size.width / 16
             let diameter = 3.3 * unit
-            let cycle = time.truncatingRemainder(dividingBy: 3) / 3
-            for index in 0..<9 {
-                let column = index % 3
-                let row = index / 3
-                let phase = cycle + Double((row + column * 2) % 5) * 0.16
+            let cycle = time.truncatingRemainder(dividingBy: Self.dotPeriod)
+            for (index, offset) in Self.dotOffsets.enumerated() {
+                let phase = (cycle + offset).truncatingRemainder(dividingBy: Self.dotPeriod) / Self.dotPeriod
+                let centerX = (4.5 + CGFloat(index % 2) * 7) * unit
+                let centerY = (4.5 + CGFloat(index / 2) * 7) * unit
                 let dot = CGRect(
-                    x: CGFloat(column * 5 + 3) * unit - diameter / 2,
-                    y: CGFloat(row * 5 + 3) * unit - diameter / 2,
+                    x: centerX - diameter / 2,
+                    y: centerY - diameter / 2,
                     width: diameter, height: diameter
                 )
                 var dotContext = context
-                dotContext.opacity = animates ? 0.64 + 0.36 * cos(phase * 2 * .pi) : 1
+                dotContext.opacity = animates ? Self.runningDotOpacity(phase) : 1
                 dotContext.fill(Path(ellipseIn: dot), with: .foreground)
             }
         }
+    }
+
+    private static func runningDotOpacity(_ phase: Double) -> Double {
+        if phase < 0.24 {
+            return 0.28 + 0.72 * dotEase.value(at: phase / 0.24)
+        }
+        if phase < 0.67 {
+            return 1 - 0.72 * dotEase.value(at: (phase - 0.24) / (0.67 - 0.24))
+        }
+        return 0.28
     }
 
     private func rotation(_ glyph: Glyph, time: TimeInterval) -> Double {
