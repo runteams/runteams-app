@@ -23,7 +23,7 @@ struct RunTeamsLiveActivityLockScreenView: View {
         }
         .frame(maxHeight: 160, alignment: .top)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("RunTeams，\(headerLabel(positions, detailsUnavailable: detailsUnavailable))")
+        .accessibilityLabel(MobileLocalization.live("live.accessibility.header", "RunTeams，%@", headerLabel(positions, detailsUnavailable: detailsUnavailable)))
     }
 
     private func layout(
@@ -41,7 +41,7 @@ struct RunTeamsLiveActivityLockScreenView: View {
                     .foregroundStyle(RunTeamsLiveActivityStyle.ink)
                     .frame(width: 26, height: 26)
                     .background(RunTeamsLiveActivityStyle.paper, in: RoundedRectangle(cornerRadius: 8))
-                Text("RunTeams \(visibleHeader)")
+                Text(MobileLocalization.live("live.overview.title", "RunTeams %@", visibleHeader))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(RunTeamsLiveActivityStyle.paper)
                     .lineLimit(1)
@@ -55,7 +55,7 @@ struct RunTeamsLiveActivityLockScreenView: View {
             }
 
             if visiblePositions.isEmpty {
-                Text(detailsUnavailable ? "打开 App 完成加密同步" : "等待任务进入执行岗位")
+                Text(detailsUnavailable ? MobileLocalization.live("live.overview.l007", "打开 App 完成加密同步") : MobileLocalization.live("live.overview.l008", "等待任务进入执行岗位"))
                     .font(.caption)
                     .foregroundStyle(RunTeamsLiveActivityStyle.sub)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,10 +84,10 @@ struct RunTeamsLiveActivityLockScreenView: View {
         _ positions: [RunTeamsLiveActivityPosition],
         detailsUnavailable: Bool = false
     ) -> String {
-        if detailsUnavailable { return "岗位详情待同步" }
-        guard !positions.isEmpty else { return "暂无岗位工作中" }
+        if detailsUnavailable { return MobileLocalization.live("live.overview.l009", "岗位详情待同步") }
+        guard !positions.isEmpty else { return MobileLocalization.live("live.overview.l010", "暂无岗位工作中") }
         let taskCount = positions.reduce(0) { $0 + $1.taskCount }
-        return "\(taskCount) 项 \(positions.count) 个岗位工作中"
+        return MobileLocalization.live("live.overview.l011", "%lld 项 %lld 个岗位工作中", taskCount, positions.count)
     }
 }
 
@@ -177,7 +177,7 @@ enum RunTeamsLiveActivityStyle {
         switch status {
         case "completed": return "checkmark.circle.fill"
         case "failed", "cancelled": return "xmark.circle.fill"
-        case "paused", "retry_wait": return "pause.circle.fill"
+        case "paused": return "pause.circle.fill"
         case "attention": return "exclamationmark.triangle.fill"
         default: return "circle.fill"
         }
@@ -185,7 +185,7 @@ enum RunTeamsLiveActivityStyle {
 
     static func tint(_ status: String) -> Color {
         switch status {
-        case "paused", "retry_wait", "attention": return run
+        case "paused", "attention": return run
         case "completed", "succeeded": return ok
         case "failed", "cancelled": return block
         default: return run

@@ -3,10 +3,8 @@ import SwiftUI
 // MARK: - 复用组件
 
 struct RTTaskRow: View {
-    let status: String
-    let statusLabel: String
+    let state: TaskListState?
     let title: String
-    var showsStatus = true
     var isTaskList = false
     var avatar: TaskAvatarReference?
     var pipeline = ""
@@ -29,9 +27,8 @@ struct RTTaskRow: View {
                 titleLine
                 if !summary.isEmpty { descriptionLine }
             }
-            if showsStatus || !pipeline.isEmpty || !project.isEmpty || !position.isEmpty {
-                RTTaskTags(status: status, statusLabel: statusLabel, pipeline: pipeline, project: project,
-                           position: position, compact: true, showsStatus: showsStatus)
+            if !pipeline.isEmpty || !project.isEmpty || !position.isEmpty {
+                RTTaskTags(pipeline: pipeline, project: project, position: position, compact: true)
             }
         }
         .padding(.horizontal, 12)
@@ -43,10 +40,19 @@ struct RTTaskRow: View {
     }
 
     private var titleLine: some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(RTTheme.ink)
-            .lineLimit(isTaskList ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(RTTheme.ink)
+                .lineLimit(isTaskList ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
+            if let state {
+                RTTaskStatusIcon(state: state)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                    .layoutPriority(1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.map { "\(title)，\($0.title)" } ?? title)
     }
 
     private var descriptionLine: some View {
@@ -67,20 +73,6 @@ struct RTTaskRow: View {
 
 }
 
-struct RTSectionLabel: View {
-    let text: String
-    var body: some View {
-        Text(text.uppercased())
-            .font(.caption2.weight(.semibold))
-            .tracking(0.7)
-            .foregroundStyle(RTTheme.sub)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 4)
-            .padding(.top, 8)
-            .padding(.bottom, 2)
-    }
-}
-
 // MARK: - 活动流（合并 待你处理 / 进行中 / 已完成）
 
 struct ActivityView: View {
@@ -94,19 +86,19 @@ struct ActivityView: View {
 
         var title: String {
             switch self {
-            case .all: return "全部"
-            case .attention: return "待处理"
-            case .running: return "进行中"
-            case .done: return "已完成"
+            case .all: return MobileLocalization.text("tasks.filter.l012", "全部")
+            case .attention: return MobileLocalization.text("tasks.filter.l013", "待处理")
+            case .running: return MobileLocalization.text("tasks.filter.l014", "进行中")
+            case .done: return MobileLocalization.text("tasks.filter.l015", "已完成")
             }
         }
 
         var emptyTitle: String {
             switch self {
-            case .all: return "暂无任务"
-            case .attention: return "暂无待处理任务"
-            case .running: return "暂无进行中的任务"
-            case .done: return "暂无已完成的任务"
+            case .all: return MobileLocalization.text("tasks.filter.l016", "暂无任务")
+            case .attention: return MobileLocalization.text("tasks.filter.l017", "暂无待处理任务")
+            case .running: return MobileLocalization.text("tasks.filter.l018", "暂无进行中的任务")
+            case .done: return MobileLocalization.text("tasks.filter.l019", "暂无已完成的任务")
             }
         }
     }
@@ -143,11 +135,7 @@ struct ActivityView: View {
         ScrollView {
             LazyVStack(spacing: 9) {
                 ForEach(TaskListState.allCases.filter { shows($0) }, id: \.self) { state in
-                    let runs = workflows.filter { $0.listState == state }
-                    if !runs.isEmpty {
-                        if filter == .all || filter == .running { RTSectionLabel(text: state.title) }
-                        runRows(runs, state: state)
-                    }
+                    runRows(workflows.filter { $0.listState == state }, state: state)
                 }
                 if filter == .all {
                     runRows(workflows.filter { $0.listState == nil }, state: nil)
@@ -162,10 +150,8 @@ struct ActivityView: View {
         ForEach(runs) { run in
             RunDetailLink(workflowID: run.id) {
                 RTTaskRow(
-                    status: state?.badgeStatus(applyingTo: run.status) ?? run.status,
-                    statusLabel: state?.title ?? "",
+                    state: state,
                     title: run.taskTitle,
-                    showsStatus: state != nil,
                     isTaskList: true,
                     avatar: run.primaryAvatar,
                     pipeline: run.pipelineName,

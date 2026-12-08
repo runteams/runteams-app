@@ -75,8 +75,8 @@ struct RunTeamsLiveActivityWidget: Widget {
     ) -> String {
         let values = positions(context)
         let taskCount = values.reduce(0) { $0 + $1.taskCount }
-        if values.isEmpty && !context.state.items.isEmpty { return "岗位详情待同步" }
-        return values.isEmpty ? "暂无岗位工作中" : "\(taskCount) 项 \(values.count) 个岗位"
+        if values.isEmpty && !context.state.items.isEmpty { return MobileLocalization.text("live.island.l020", "岗位详情待同步") }
+        return values.isEmpty ? MobileLocalization.text("live.island.l021", "暂无岗位工作中") : MobileLocalization.text("live.island.l022", "%lld 项 %lld 个岗位", taskCount, values.count)
     }
 
 }

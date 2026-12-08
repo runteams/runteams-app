@@ -35,11 +35,14 @@ struct PushRoute: Codable, Hashable, Sendable {
     }
 
     init(userInfo: [AnyHashable: Any]) {
+        let hostId = userInfo["host_id"] as? String
+        let targetRef = userInfo["target_ref"] as? String
+        let legacyKind = hostId != nil && targetRef != nil ? "completed" : "update"
         self.init(
             eventId: userInfo["event_id"] as? String ?? UUID().uuidString,
-            kind: userInfo["kind"] as? String ?? "completed",
-            hostId: userInfo["host_id"] as? String,
-            targetRef: userInfo["target_ref"] as? String
+            kind: userInfo["kind"] as? String ?? legacyKind,
+            hostId: hostId,
+            targetRef: targetRef
         )
     }
 
@@ -57,21 +60,21 @@ struct PushRoute: Codable, Hashable, Sendable {
 
     var title: String {
         switch kind {
-        case "update": return "任务有新进展"
-        case "attention": return "智能体团队需要你处理"
-        case "failed": return "智能体团队运行失败"
-        case "live": return "智能体团队运行状态"
-        default: return "智能体团队已完成"
+        case "attention": return MobileLocalization.text("notification.l100", "任务待处理")
+        case "failed": return MobileLocalization.text("notification.l101", "任务失败")
+        case "live": return MobileLocalization.text("notification.l102", "任务进展")
+        case "completed": return MobileLocalization.text("notification.l103", "任务已完成")
+        default: return MobileLocalization.text("notification.l099", "任务有新进展")
         }
     }
 
     var actionTitle: String {
         switch kind {
-        case "update": return "查看任务"
-        case "attention": return "查看并处理"
-        case "failed": return "查看原因"
-        case "live": return "查看运行"
-        default: return "查看结果"
+        case "attention": return MobileLocalization.text("notification.l105", "查看并处理")
+        case "failed": return MobileLocalization.text("notification.l106", "查看原因")
+        case "live": return MobileLocalization.text("notification.l107", "查看运行")
+        case "completed": return MobileLocalization.text("notification.l108", "查看结果")
+        default: return MobileLocalization.text("notification.l104", "查看任务")
         }
     }
 

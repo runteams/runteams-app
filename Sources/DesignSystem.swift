@@ -21,6 +21,9 @@ enum RTTheme {
     static let field = rgb(0xF6F4F1)     // 输入框/图标底
     static let line = rgb(0xE6E3DE)      // 发丝线
     static let line2 = rgb(0xE0DCD5)
+    static let workRecordBadge = rgb(0xF2F4F7)
+    static let workRecordHighlight = rgb(0xEDEEF1)
+    static let workRecordMetadata = rgb(0x4B5565)
 
     // 墨色层级
     static let ink = rgb(0x282623)
@@ -212,7 +215,7 @@ struct HostStatusLabel: View {
                     .foregroundStyle(RTTheme.ink)
                     .lineLimit(1)
                 StatusLabel(
-                    text: host.isOnline ? "桌面端在线" : "桌面端离线",
+                    text: host.isOnline ? MobileLocalization.text("common.l199", "桌面端在线") : MobileLocalization.text("common.l200", "桌面端离线"),
                     tone: host.isOnline ? .success : .neutral
                 )
             }
@@ -224,8 +227,7 @@ struct RTTaskStatusBadge: View {
     let status: String
     let label: String
     var compact = false
-    var actionIcon: String? = nil
-    var isPending = false
+    var showsActivity = false
 
     // The desktop work-record badges use the default light platform palette.
     private var palette: (text: Color, background: Color) {
@@ -233,48 +235,34 @@ struct RTTaskStatusBadge: View {
         case "waiting", "needs_input", "blocked", "information", "approval": return (rgb(0x785100), rgb(0xFFF4DA))
         case "succeeded": return (rgb(0x2D6B4A), rgb(0xEAF5ED))
         case "failed": return (rgb(0xAD3B46), rgb(0xFCECEF))
-        default: return (rgb(0x4B5565), rgb(0xF2F4F7))
+        default: return (RTTheme.workRecordMetadata, RTTheme.workRecordBadge)
         }
     }
 
     var body: some View {
         let palette = palette
         HStack(spacing: 4) {
-            if let actionIcon {
-                Image(systemName: actionIcon)
-                    .font(.caption2.weight(.semibold))
-                    .accessibilityHidden(true)
-            } else if isPending {
-                ProgressView().controlSize(.mini).accessibilityHidden(true)
-            }
             Text(label)
-                .font((compact ? Font.caption2 : .caption).weight(.medium))
-                .accessibilityLabel("当前状态 · " + label)
-            if actionIcon == nil && !isPending {
-                RTTaskStatusIcon(status: status)
+                .font(compact ? .caption2 : .caption.weight(.medium))
+                .accessibilityLabel(MobileLocalization.text("common.l201", "当前状态 · %@", label))
+            if showsActivity {
+                RTTaskStatusIcon(state: .running, compact: true)
             }
         }
         .foregroundStyle(palette.text)
-        .padding(.horizontal, actionIcon != nil || isPending ? 9 : 6)
-        .padding(.vertical, actionIcon != nil || isPending ? 6 : (compact ? 2 : 3))
+        .padding(.horizontal, 6)
+        .padding(.vertical, compact ? 1 : 3)
         .background(palette.background, in: RoundedRectangle(cornerRadius: 5))
-        .overlay {
-            if actionIcon != nil {
-                RoundedRectangle(cornerRadius: 5).strokeBorder(palette.text.opacity(0.25))
-            }
-        }
     }
 }
 
 struct RTTaskTags: View {
-    let status: String
-    let statusLabel: String
     var pipeline = ""
     var project = ""
     let position: String
     var employeeAvatar: TaskAvatarReference?
     var compact = false
-    var showsStatus = true
+    var showsProjectIcon = false
 
     var body: some View {
         if compact {
@@ -291,24 +279,22 @@ struct RTTaskTags: View {
     }
 
     @ViewBuilder private var tags: some View {
-        if showsStatus {
-            RTTaskStatusBadge(status: status, label: statusLabel, compact: compact)
-                .layoutPriority(1)
-        }
         if !pipeline.isEmpty {
-            identityTag(pipeline, kind: "流水线")
+            identityTag(pipeline, kind: MobileLocalization.text("common.l202", "团队"))
         } else if !project.isEmpty {
-            identityTag(project, kind: "项目")
+            identityTag(project, kind: MobileLocalization.text("common.l203", "项目"), symbol: showsProjectIcon ? "folder" : nil)
         }
         if !position.isEmpty {
-            identityTag(position, kind: "岗位", avatar: employeeAvatar)
+            identityTag(position, kind: MobileLocalization.text("common.l204", "岗位"), avatar: employeeAvatar)
         }
     }
 
-    private func identityTag(_ title: String, kind: String, avatar: TaskAvatarReference? = nil) -> some View {
+    private func identityTag(_ title: String, kind: String, avatar: TaskAvatarReference? = nil, symbol: String? = nil) -> some View {
         HStack(spacing: 4) {
             if let avatar {
                 RTTaskAvatar(reference: avatar, size: 17)
+            } else if let symbol {
+                Image(systemName: symbol).font(.caption).foregroundStyle(RTTheme.ink2).accessibilityHidden(true)
             }
             Text(title)
                 .font((compact ? Font.caption2 : .caption).weight(.medium))
@@ -319,136 +305,45 @@ struct RTTaskTags: View {
         .padding(.vertical, compact ? 2 : 3)
         .background(RTTheme.field, in: RoundedRectangle(cornerRadius: 5))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(kind) · \(title)")
+        .accessibilityLabel(MobileLocalization.text("common.identity.accessibility", "%@ · %@", kind, title))
     }
 }
 
 struct RTTaskStatusIcon: View {
-    let status: String
+    private let symbol: RTTaskStatusMotion.Symbol
+    private let nominalSize: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
+    private var size: CGFloat { nominalSize * scale }
 
-    private enum Glyph: String {
-        case dots
-        case bell = "bell"
-        case clock = "clock"
-        case retry = "arrow.clockwise"
-        case pause = "pause.fill"
-        case warning = "exclamationmark.triangle"
-        case failure = "exclamationmark.octagon"
-        case complete = "checkmark.circle"
-        case stop = "stop.circle"
-        case unknown = "circle"
-
-        var color: Color {
-            switch self {
-            case .warning: return rgb(0xBC4D00)
-            case .failure: return rgb(0xBE293B)
-            case .complete: return RTTheme.ok
-            case .stop, .unknown: return RTTheme.sub
-            default: return rgb(0x344154)
-            }
+    private var color: Color {
+        switch symbol {
+        case .warning: return rgb(0xBC4D00)
+        case .check: return rgb(0x2D6B4A)
+        case .pauseDot: return rgb(0x78879B)
+        default: return rgb(0x344154)
         }
     }
 
-    private var glyph: Glyph {
-        switch status {
-        case "running": return .dots
-        case "needs_input", "waiting", "information", "approval": return .bell
-        case "queued", "idle": return .clock
-        case "retry_wait": return .retry
-        case "paused", "pausing": return .pause
-        case "blocked", "interrupted": return .warning
-        case "failed": return .failure
-        case "succeeded": return .complete
-        case "cancelled", "cancelling": return .stop
-        default: return .unknown
+    init(state: TaskListState, compact: Bool = false) {
+        nominalSize = compact ? 12 : 16
+        switch state {
+        case .attention: symbol = .bell
+        case .blocked: symbol = .warning
+        case .running: symbol = .dots
+        case .ready: symbol = .clock
+        case .paused: symbol = .pauseDot
+        case .completed: symbol = .check
         }
     }
 
     var body: some View {
-        let glyph = glyph
-        let animates = !reduceMotion && scenePhase == .active
-        Group {
-            switch glyph {
-            case .dots:
-                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animates)) { context in
-                    runningDots(time: context.date.timeIntervalSinceReferenceDate, animates: animates)
-                }
-            case .bell, .clock, .retry:
-                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animates)) { context in
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    symbol(glyph)
-                        .rotationEffect(.degrees(animates ? rotation(glyph, time: time) : 0),
-                                        anchor: glyph == .bell ? .top : .center)
-                }
-            case .failure:
-                symbol(glyph).symbolEffect(.pulse, options: .repeat(2), isActive: animates)
-            default:
-                symbol(glyph)
-            }
-        }
-        .frame(width: size, height: size)
-        .foregroundStyle(glyph.color)
-        .accessibilityHidden(true)
-    }
-
-    private func symbol(_ glyph: Glyph) -> some View {
-        Image(systemName: glyph.rawValue)
-            .font(.system(size: size - 1, weight: .medium))
-    }
-
-    // Match the geometry and cycle in Core's work-status.css.
-    private static let dotPeriod = 1.4
-    private static let dotOffsets = [0.0, 1.05, 0.35, 0.7]
-    private static let dotEase = UnitCurve.bezier(
-        startControlPoint: .init(x: 0.4, y: 0), endControlPoint: .init(x: 0.2, y: 1)
-    )
-
-    private func runningDots(time: TimeInterval, animates: Bool) -> some View {
-        Canvas { context, size in
-            let unit = size.width / 16
-            let diameter = 3.3 * unit
-            let cycle = time.truncatingRemainder(dividingBy: Self.dotPeriod)
-            for (index, offset) in Self.dotOffsets.enumerated() {
-                let phase = (cycle + offset).truncatingRemainder(dividingBy: Self.dotPeriod) / Self.dotPeriod
-                let centerX = (4.5 + CGFloat(index % 2) * 7) * unit
-                let centerY = (4.5 + CGFloat(index / 2) * 7) * unit
-                let dot = CGRect(
-                    x: centerX - diameter / 2,
-                    y: centerY - diameter / 2,
-                    width: diameter, height: diameter
-                )
-                var dotContext = context
-                dotContext.opacity = animates ? Self.runningDotOpacity(phase) : 1
-                dotContext.fill(Path(ellipseIn: dot), with: .foreground)
-            }
-        }
-    }
-
-    private static func runningDotOpacity(_ phase: Double) -> Double {
-        if phase < 0.24 {
-            return 0.28 + 0.72 * dotEase.value(at: phase / 0.24)
-        }
-        if phase < 0.67 {
-            return 1 - 0.72 * dotEase.value(at: (phase - 0.24) / (0.67 - 0.24))
-        }
-        return 0.28
-    }
-
-    private func rotation(_ glyph: Glyph, time: TimeInterval) -> Double {
-        switch glyph {
-        case .bell:
-            let phase = time.truncatingRemainder(dividingBy: 2)
-            return sin(phase * 4 * .pi) * max(0, 1 - phase / 1.5) * 18
-        case .clock:
-            return min(time.truncatingRemainder(dividingBy: 1.35) / 1.05, 1) * 360
-        case .retry:
-            return time.truncatingRemainder(dividingBy: 2) * 360
-        default:
-            return 0
-        }
+        RTTaskStatusMotion(symbol: symbol, animates: !reduceMotion && scenePhase == .active)
+            .id(symbol)
+            .frame(width: size, height: size)
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
     }
 }
 
@@ -456,7 +351,7 @@ extension Date {
     var rtRelative: String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
-        formatter.locale = Locale(identifier: "zh_Hans_CN")
+        formatter.locale = MobileLocalization.locale
         return formatter.localizedString(for: self, relativeTo: Date())
     }
 }
@@ -577,7 +472,7 @@ struct RTCenteredState<Content: View>: View {
 }
 
 struct RTUnavailableState: View {
-    let title: LocalizedStringKey
+    let title: String
     let illustration: RTEmptyArtwork.Illustration
 
     var body: some View {
@@ -616,7 +511,7 @@ struct RTLoadFailure: View {
             } label: {
                 HStack {
                     if pending || busy { ProgressView().controlSize(.small).tint(RTTheme.onInk) }
-                    Text(pending || busy ? "正在重试…" : "重试")
+                    Text(pending || busy ? MobileLocalization.text("common.l205", "正在重试") : MobileLocalization.text("common.l206", "重试"))
                 }
             }
             .buttonStyle(RTActionStyle(kind: .primary))

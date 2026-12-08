@@ -142,7 +142,7 @@ final class LiveActivityManager: ObservableObject {
     private func livePriority(_ lhs: WorkflowSummary, _ rhs: WorkflowSummary) -> Bool {
         let priority = [
             "failed": 0, "running": 1, "pausing": 2, "queued": 3,
-            "retry_wait": 4, "paused": 5, "cancelling": 6,
+            "paused": 4, "cancelling": 5,
         ]
         let left = priority[lhs.status, default: 9]
         let right = priority[rhs.status, default: 9]

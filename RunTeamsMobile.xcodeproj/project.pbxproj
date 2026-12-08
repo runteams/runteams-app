@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1612397FB3235DAA84501589 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B6B1A090BE124897722BB45B /* Localizable.xcstrings */; };
+		F129EC7FFFE3F70F8EB311C6 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4E90C373AB2B1074FCC4CC4B /* InfoPlist.xcstrings */; };
+		C76679B38B7D7F988C712780 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 747E7638EA4D6833D57CB13C /* Localizable.xcstrings */; };
+		64278CC37C7EFAFCAC950705 /* LiveActivityLocalizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = CF40486D17297DC89A2A7096 /* LiveActivityLocalizable.xcstrings */; };
+		07916133E386C05C7A933665 /* LiveActivityLocalizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = CF40486D17297DC89A2A7096 /* LiveActivityLocalizable.xcstrings */; };
+		AFC9492E602D043869663FAA /* MobileLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E89FF02344C85A35291318D /* MobileLocalization.swift */; };
+		E8C70ECDFE50CA29F59385F8 /* MobileLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E89FF02344C85A35291318D /* MobileLocalization.swift */; };
 		0041A4CC670B1DD74A062B07 /* RunDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93F1572571F08835AA0E98A /* RunDetailView.swift */; };
 		00E20A52B7AE479F59236E4B /* DocumentReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */; };
 		00EC2E429112A641DE914D6D /* RunTeamsActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */; };
@@ -22,6 +29,8 @@
 		5304D1DB5E050554D164271F /* RunTeamsLiveActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC39484AB76B976BEA59D99D /* RunTeamsLiveActivityViews.swift */; };
 		58FFE09DBA3A0DCB58055603 /* PipelineBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EC18EF4F49CA7F54CE9CC0 /* PipelineBoardView.swift */; };
 		5C6BA50F7DC9280B69598CDD /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F69FF528470D51636FD8281 /* DesignSystem.swift */; };
+		D9939D0D3702544A2AF9AA48 /* RTTaskStatusMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC43B35A8A5A731FF72EA25E /* RTTaskStatusMotion.swift */; };
+		A6BF92648C0CF54541ECD2E7 /* RTTaskStatusMotion-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7D175E18420FE1D14539F9D6 /* RTTaskStatusMotion-LICENSE.txt */; };
 		60CCE9521EC174ABBE107824 /* RunTeamsMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58298DD5ED75838FA198FD21 /* RunTeamsMobileApp.swift */; };
 		64B5EDB621BF81F8B9BDF8BA /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930AF6366E0821EFA38C3780 /* AppModel.swift */; };
 		690E77A2BF81BBB0313AC458 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A0D10C9259057C881FC6EB92 /* PrivacyInfo.xcprivacy */; };
@@ -77,6 +86,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B6B1A090BE124897722BB45B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		4E90C373AB2B1074FCC4CC4B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		747E7638EA4D6833D57CB13C /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		CF40486D17297DC89A2A7096 /* LiveActivityLocalizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = LiveActivityLocalizable.xcstrings; sourceTree = "<group>"; };
+		3E89FF02344C85A35291318D /* MobileLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileLocalization.swift; sourceTree = "<group>"; };
 		1B116B22DD2BB15F12D64BA3 /* DocumentReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReaderView.swift; sourceTree = "<group>"; };
 		2760688219A98EA0563776FD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3547B21DAB9B55BBE8F6E1B8 /* CompanionSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionSnapshot.swift; sourceTree = "<group>"; };
@@ -97,6 +111,8 @@
 		9A56009354265DD14C064077 /* RunTeamsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsService.swift; sourceTree = "<group>"; };
 		9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTeamsActivityAttributes.swift; sourceTree = "<group>"; };
 		9F69FF528470D51636FD8281 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		FC43B35A8A5A731FF72EA25E /* RTTaskStatusMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RTTaskStatusMotion.swift; sourceTree = "<group>"; };
+		7D175E18420FE1D14539F9D6 /* RTTaskStatusMotion-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "RTTaskStatusMotion-LICENSE.txt"; sourceTree = "<group>"; };
 		A0D10C9259057C881FC6EB92 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B19FE34B4627D92EF53FC001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B8853E3613B1AB04CE844CC7 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
@@ -162,6 +178,8 @@
 		C640CC785196511CB2804760 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				CF40486D17297DC89A2A7096 /* LiveActivityLocalizable.xcstrings */,
+				3E89FF02344C85A35291318D /* MobileLocalization.swift */,
 				382984799D4284FE6BCE550F /* BrandAssets.xcassets */,
 				F0A6B36A313D006779F4340E /* LiveActivityCrypto.swift */,
 				9B052BC7A1C4A18741D66F86 /* RunTeamsActivityAttributes.swift */,
@@ -174,9 +192,13 @@
 		D8F55D94B1908FD0BCE25FF0 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				4E90C373AB2B1074FCC4CC4B /* InfoPlist.xcstrings */,
+				747E7638EA4D6833D57CB13C /* Localizable.xcstrings */,
 				4B5344ED93D370FB9455E900 /* AppEdition.swift */,
 				930AF6366E0821EFA38C3780 /* AppModel.swift */,
 				9F69FF528470D51636FD8281 /* DesignSystem.swift */,
+				FC43B35A8A5A731FF72EA25E /* RTTaskStatusMotion.swift */,
+				7D175E18420FE1D14539F9D6 /* RTTaskStatusMotion-LICENSE.txt */,
 				B8853E3613B1AB04CE844CC7 /* Models.swift */,
 				6A75074ADF9155B6B2BA6462 /* RootView.swift */,
 				58298DD5ED75838FA198FD21 /* RunTeamsMobileApp.swift */,
@@ -189,6 +211,7 @@
 		EEE7B132A728BF5D4EE535F3 /* LiveActivityExtension */ = {
 			isa = PBXGroup;
 			children = (
+				B6B1A090BE124897722BB45B /* Localizable.xcstrings */,
 				2760688219A98EA0563776FD /* Info.plist */,
 				6D30C4C3F518B69708919D7A /* RunTeamsLiveActivityWidget.swift */,
 			);
@@ -294,6 +317,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				en,
 				"zh-Hans",
 			);
 			mainGroup = 741648CF975C7C9AB1A8EB75;
@@ -315,6 +339,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				64278CC37C7EFAFCAC950705 /* LiveActivityLocalizable.xcstrings in Resources */,
+				1612397FB3235DAA84501589 /* Localizable.xcstrings in Resources */,
 				4A84620C00D67C35563C9514 /* BrandAssets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -324,8 +350,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				2180BE35ADE95F381746EC2A /* Assets.xcassets in Resources */,
+				07916133E386C05C7A933665 /* LiveActivityLocalizable.xcstrings in Resources */,
+				C76679B38B7D7F988C712780 /* Localizable.xcstrings in Resources */,
+				F129EC7FFFE3F70F8EB311C6 /* InfoPlist.xcstrings in Resources */,
 				D8EE6CBF337EBE121DD63FFB /* BrandAssets.xcassets in Resources */,
 				690E77A2BF81BBB0313AC458 /* PrivacyInfo.xcprivacy in Resources */,
+				A6BF92648C0CF54541ECD2E7 /* RTTaskStatusMotion-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -343,6 +373,7 @@
 				0FD55711045CF6E52414393B /* CompanionSnapshot.swift in Sources */,
 				93348A08649D5EA892320B02 /* ComputerLinkButton.swift in Sources */,
 				5C6BA50F7DC9280B69598CDD /* DesignSystem.swift in Sources */,
+				D9939D0D3702544A2AF9AA48 /* RTTaskStatusMotion.swift in Sources */,
 				00E20A52B7AE479F59236E4B /* DocumentReaderView.swift in Sources */,
 				DC92095A11271DB6EF81311A /* LegalDocumentSheet.swift in Sources */,
 				261B6E6F0BC8E6539635484D /* LiveActivityCrypto.swift in Sources */,
@@ -354,6 +385,7 @@
 				58FFE09DBA3A0DCB58055603 /* PipelineBoardView.swift in Sources */,
 				C5884DDAE33CFF4C786A9797 /* RootView.swift in Sources */,
 				0041A4CC670B1DD74A062B07 /* RunDetailView.swift in Sources */,
+				E8C70ECDFE50CA29F59385F8 /* MobileLocalization.swift in Sources */,
 				00EC2E429112A641DE914D6D /* RunTeamsActivityAttributes.swift in Sources */,
 				3982C754A529AF18D9079D09 /* RunTeamsLiveActivityViews.swift in Sources */,
 				60CCE9521EC174ABBE107824 /* RunTeamsMobileApp.swift in Sources */,
@@ -369,6 +401,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AE91E2B0D90E37598E26CBBD /* LiveActivityCrypto.swift in Sources */,
+				AFC9492E602D043869663FAA /* MobileLocalization.swift in Sources */,
 				AE06CF87595C0A82B23EBBD4 /* RunTeamsActivityAttributes.swift in Sources */,
 				5304D1DB5E050554D164271F /* RunTeamsLiveActivityViews.swift in Sources */,
 				EA74232F392845CB5C82C033 /* RunTeamsLiveActivityWidget.swift in Sources */,

@@ -24,16 +24,16 @@ struct ComputerLinkButton<Label: View>: View {
             label(isBusy)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("扫描二维码")
-        .accessibilityValue(isBusy ? "正在连接" : "")
+        .accessibilityLabel(MobileLocalization.text("pairing.camera.l053", "扫描二维码"))
+        .accessibilityValue(isBusy ? MobileLocalization.text("pairing.camera.l054", "正在连接") : "")
         .disabled(isBusy || !model.canScanComputer)
         .opacity(model.canScanComputer || isBusy ? 1 : 0.45)
         .foregroundStyle(RTTheme.ink)
-        .alert("无法打开相机", isPresented: Binding(
+        .alert(MobileLocalization.text("pairing.camera.l055", "无法打开相机"), isPresented: Binding(
             get: { failure != nil },
             set: { if !$0 { failure = nil } }
         )) {
-            Button("好", role: .cancel) { failure = nil }
+            Button(MobileLocalization.text("pairing.camera.l056", "好"), role: .cancel) { failure = nil }
         } message: {
             Text(failure ?? "")
         }
@@ -46,9 +46,9 @@ struct ComputerLinkButton<Label: View>: View {
                     RTCenteredState {
                         VStack(spacing: 16) {
                             RTEmptyArtwork(illustration: .desktop, width: 192)
-                            Text("请开启相机权限")
+                            Text(MobileLocalization.text("pairing.camera.l057", "请开启相机权限"))
                                 .font(.title2.weight(.semibold))
-                            Button("打开系统设置") {
+                            Button(MobileLocalization.text("pairing.camera.l058", "打开系统设置")) {
                                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                             }
                             .buttonStyle(RTActionStyle(kind: .primary))
@@ -58,7 +58,7 @@ struct ComputerLinkButton<Label: View>: View {
                     .background(RTTheme.page)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("取消") { sheet = nil }
+                            Button(MobileLocalization.text("pairing.camera.l059", "取消")) { sheet = nil }
                         }
                     }
                 }
@@ -78,14 +78,14 @@ struct ComputerLinkButton<Label: View>: View {
                 }
             }, onUnavailable: {
                 sheet = nil
-                failure = "相机暂时不可用，请重试。"
+                failure = MobileLocalization.text("pairing.camera.l060", "相机暂时不可用，请重试。")
             })
             .ignoresSafeArea(edges: .bottom)
             VStack(spacing: 22) {
                 RoundedRectangle(cornerRadius: 14)
                     .strokeBorder(.white.opacity(0.55), lineWidth: 1)
                     .frame(width: 236, height: 236)
-                Text("在电脑端「设置 → 设备」打开二维码")
+                Text(MobileLocalization.text("pairing.camera.l061", "在电脑上打开「设置 → 设备」中的二维码。"))
                     .font(.subheadline.weight(.medium))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
@@ -96,12 +96,12 @@ struct ComputerLinkButton<Label: View>: View {
             .allowsHitTesting(false)
         }
         .overlay(alignment: .top) {
-            Text("扫描电脑上的二维码")
+            Text(MobileLocalization.text("pairing.camera.l062", "扫描电脑上的二维码"))
                 .font(.headline)
                 .padding(.vertical, 15)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .leading) {
-                    Button("取消") { sheet = nil }
+                    Button(MobileLocalization.text("pairing.camera.l063", "取消")) { sheet = nil }
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
                 }
@@ -114,7 +114,7 @@ struct ComputerLinkButton<Label: View>: View {
     private func startScanning() async {
         guard !isBusy, model.canScanComputer else { return }
         guard DataScannerViewController.isSupported else {
-            failure = "此设备不支持相机扫码。"
+            failure = MobileLocalization.text("pairing.camera.l064", "此设备不支持相机扫码。")
             return
         }
         isBusy = true
@@ -125,11 +125,11 @@ struct ComputerLinkButton<Label: View>: View {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             if DataScannerViewController.isAvailable { sheet = .scanner }
-            else { failure = "相机暂时不可用，请重试。" }
+            else { failure = MobileLocalization.text("pairing.camera.l065", "相机暂时不可用，请重试。") }
         case .denied:
             sheet = .cameraAccess
         case .restricted:
-            failure = "此设备限制了相机访问。"
+            failure = MobileLocalization.text("pairing.camera.l066", "此设备限制了相机访问。")
         default:
             break
         }

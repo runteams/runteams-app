@@ -35,7 +35,7 @@ struct CompanionLink: Codable {
               UUID(uuidString: decoded.link)?.uuidString.lowercased() == decoded.link,
               decodeToken(decoded.key)?.count == 32, decodeToken(decoded.invite)?.count == 32,
               decoded.origin.path.isEmpty || decoded.origin.path == "/" else {
-            throw RunTeamsServiceError.server("配对二维码无效，请在电脑上重新生成。")
+            throw RunTeamsServiceError.client(MobileNotice("companion.l037", "二维码无效。请在电脑上重新生成。"))
         }
         try MobileDeployment.validateURL(decoded.origin)
         if let pin = decoded.pin {
@@ -120,9 +120,10 @@ private struct CompanionSnapshot: Decodable {
         let objective: String?
         let executions: [TaskExecutionSummary]?
         let taskControl: DesktopTaskControl?
-        let taskContinuation: String?
         let listState, boardCursorKey: String?
         let taskPanelAvailable: Bool?
+        let launchFailed, repairAvailable, workConversationAvailable: Bool?
+        let taskConfiguration: DesktopDecision?
         var boardID: String? { pipelineKey ?? pipelineId.map { String($0) } }
         var positionLabel: String { positionName.flatMap { $0.isEmpty ? nil : $0 } ?? employee }
         var requiresAttention: Bool { workflow.listState == .attention }
@@ -130,16 +131,15 @@ private struct CompanionSnapshot: Decodable {
         var workflow: WorkflowSummary {
             let status = WorkflowSummary.mobileStatus(for: state)
             let closed = ["succeeded","failed","cancelled","interrupted"].contains(status)
-            let control = taskControl ?? taskContinuation.map {
-                DesktopTaskControl(action: .continueExecution, token: $0, phase: nil)
-            }
             return WorkflowSummary(id:id,taskTitle:title,pipelineName:pipeline,employeeName:employee,
                 positionName:positionLabel,status:status,progress:nil,recentUpdate:events?.first?.title ?? "",
                 startedAt:createdAt,finishedAt:closed ? updatedAt : nil,artifactCount:artifactCount ?? 0,events:events ?? [],
                 updatedAt:updatedAt,desktopStatus:desktopStatus,decision:decision,documents:documents,
                 pipelineAvatar: pipelineAvatar, employeeAvatar: employeeAvatar, projectName: projectName,
-                objective: objective, executions: executions, taskControl: control,
-                desktopListState: listState, taskPanelAvailable: taskPanelAvailable)
+                objective: objective, executions: executions, taskControl: taskControl,
+                desktopListState: listState, taskPanelAvailable: taskPanelAvailable,
+                launchFailed: launchFailed, repairAvailable: repairAvailable,
+                workConversationAvailable: workConversationAvailable, taskConfiguration: taskConfiguration)
         }
     }
     let host: String
@@ -155,7 +155,8 @@ private struct CompanionSnapshot: Decodable {
             let items = ([pipeline.id] + (pipeline.aliases ?? [])).flatMap { pipelineRuns[$0] ?? [] }
             let grouped = Dictionary(grouping: items) { $0.boardCursorKey ?? $0.cursorKey }
             func position(_ key: String, name: String, rows: [Run],
-                          kind: String? = nil, employeeKey: String? = nil) -> PipelinePosition {
+                          kind: String? = nil, employeeKey: String? = nil,
+                          usesUnassignedName: Bool? = nil) -> PipelinePosition {
                 PipelinePosition(id: key, name: name, employeeName: rows.first?.employee ?? "",
                     summary: "", tasks: rows.map { run in
                         WorkflowTask(id: run.id, title: run.title, summary: run.objective ?? "",
@@ -163,7 +164,7 @@ private struct CompanionSnapshot: Decodable {
                             artifactCount: run.artifactCount ?? 0, documents: run.documents, records: [],
                             desktopStatus: run.desktopStatus, projectName: run.projectName?.trimmingCharacters(in: .whitespacesAndNewlines))
                     }, avatar: rows.lazy.compactMap { $0.employeeAvatar?.onWorkflow($0.id) }.first,
-                    kind: kind, employeeKey: employeeKey)
+                    kind: kind, employeeKey: employeeKey, usesUnassignedName: usesUnassignedName)
             }
             let positions: [PipelinePosition]
             if let columns = pipeline.columns {
@@ -179,7 +180,8 @@ private struct CompanionSnapshot: Decodable {
             } else {
                 positions = grouped.keys.sorted().map { key in
                     let rows = grouped[key] ?? []
-                    return position(key, name: rows.map(\.positionLabel).first { !$0.isEmpty } ?? "待分配", rows: rows)
+                    let name = rows.lazy.map(\.positionLabel).first { !$0.isEmpty }
+                    return position(key, name: name ?? "", rows: rows, usesUnassignedName: name == nil ? true : nil)
                 }
             }
             return PipelineBoard(id: pipeline.id, name: pipeline.name, revision: pipeline.revision,
@@ -194,7 +196,7 @@ private struct CompanionSnapshot: Decodable {
             Intervention(id:"workflow:" + run.id,workflowId:Int(run.id),kind:run.state == "needs_human" ? "information" : run.state == "needs_approval" ? "approval" : "blocked",
                 title:run.workflow.statusLabel,
                 reason: [run.decision?.question, run.decision?.context].compactMap { $0 }.first { !$0.isEmpty }
-                    ?? "请在电脑上处理。", taskTitle: run.title)
+                    ?? MobileLocalization.text("companion.l039", "请在电脑上处理。"), taskTitle: run.title)
         }
         return DashboardSnapshot(schemaVersion:1,snapshotVersion:version,
             account:AccountSummary(name:account.name,email:account.email,plan:account.plan),

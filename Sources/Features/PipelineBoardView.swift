@@ -27,7 +27,7 @@ struct PipelineBoardView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         boardHeader(pipeline, availableSize: geometry.size).padding(.horizontal, 20)
                         if pipeline.positions.isEmpty {
-                            RTUnavailableState(title: "暂无任务", illustration: .activity)
+                            RTUnavailableState(title: MobileLocalization.text("board.l047", "暂无任务"), illustration: .activity)
                         } else if horizontalSizeClass == .regular {
                             horizontalBoard(pipeline)
                         } else {
@@ -37,7 +37,7 @@ struct PipelineBoardView: View {
                 }
             } else {
                 RTUnavailableState(
-                    title: "暂无可查看的团队",
+                    title: MobileLocalization.text("board.l048", "暂无可查看的团队"),
                     illustration: .teams
                 )
             }
@@ -46,7 +46,7 @@ struct PipelineBoardView: View {
         .toolbar {
             if pushRunDetail == nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("刷新", systemImage: "arrow.clockwise") {
+                    Button(MobileLocalization.text("board.l049", "刷新"), systemImage: "arrow.clockwise") {
                         Task { await model.load() }
                     }
                     .labelStyle(.iconOnly)
@@ -83,7 +83,7 @@ struct PipelineBoardView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("切换团队")
+        .accessibilityHint(MobileLocalization.text("board.l050", "切换团队"))
         .popover(isPresented: $showsPipelinePicker, arrowEdge: .top) {
             PipelinePicker(pipelines: pipelines, selectedID: pipeline.id, availableSize: availableSize) { id in
                 selectedPipelineID = id
@@ -109,7 +109,7 @@ struct PipelineBoardView: View {
                 }
                 .accessibilityHidden(true)
             }
-            Text("\(employees.count) 名员工，\(pipeline.taskCount) 项任务")
+            Text(MobileLocalization.text("board.l051", "%lld 名员工，%lld 项任务", employees.count, pipeline.taskCount))
                 .font(.caption)
                 .foregroundStyle(RTTheme.sub)
                 .lineLimit(1)
@@ -265,7 +265,7 @@ private struct BoardPositionTitle: View {
                 .frame(width: 12, height: 28)
                 .accessibilityHidden(true)
             RTTaskAvatar(reference: position.avatar, fallbackSymbol: "person.fill", size: 26)
-            Text(position.name)
+            Text(position.displayName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(RTTheme.ink)
                 .frame(minHeight: 28, alignment: .leading)
@@ -281,7 +281,7 @@ private struct BoardPositionCards: View {
 
     var body: some View {
         if position.tasks.isEmpty {
-            Text("暂无任务")
+            Text(MobileLocalization.text("board.l052", "暂无任务"))
                 .font(.caption)
                 .foregroundStyle(RTTheme.sub)
                 .padding(.leading, 4)
@@ -291,8 +291,7 @@ private struct BoardPositionCards: View {
                     model.snapshot?.workflows.first { $0.id == card.id }?.listState ?? TaskListState(status: card.status)
                 )
                 RunDetailLink(workflowID: card.id) {
-                    RTTaskRow(status: state?.badgeStatus(applyingTo: card.status) ?? card.status,
-                              statusLabel: state?.title ?? "", title: card.title, showsStatus: state != nil,
+                    RTTaskRow(state: state, title: card.title,
                               project: card.projectName ?? "", summary: card.summary)
                 }
                 .buttonStyle(.plain)

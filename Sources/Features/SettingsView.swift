@@ -14,12 +14,12 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(account.email)
                         } label: {
-                            settingsLabel("邮箱", icon: "envelope")
+                            settingsLabel(MobileLocalization.text("settings.account.l089", "邮箱"), icon: "envelope")
                         }
                         LabeledContent {
                             Text(model.accountEntitlements?.displayName ?? account.plan)
                         } label: {
-                            settingsLabel("计划", icon: "creditcard")
+                            settingsLabel(MobileLocalization.text("settings.account.l090", "套餐"), icon: "creditcard")
                         }
                         if model.availableWorkspaces.count > 1 || model.workspaceAccessEnded {
                             workspacePicker
@@ -30,7 +30,7 @@ struct SettingsView: View {
                         Button {
                             showingLogin = true
                         } label: {
-                            settingsChevronRow("登录", icon: "person.crop.circle")
+                            settingsChevronRow(MobileLocalization.text("settings.account.l091", "登录"), icon: "person.crop.circle")
                         }
                         .disabled(model.isAuthenticating)
                     }
@@ -38,8 +38,12 @@ struct SettingsView: View {
 
                 Section {
                     ComputerLinkButton(onConnected: onComputerConnected) { isBusy in
-                        settingsChevronRow("扫描二维码", icon: "qrcode.viewfinder", isBusy: isBusy)
+                        settingsChevronRow(MobileLocalization.text("settings.form.l092", "扫描二维码"), icon: "qrcode.viewfinder", isBusy: isBusy)
                     }
+                }
+
+                Section {
+                    languagePicker
                 }
 
                 Section {
@@ -47,7 +51,7 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(appVersion)
                         } label: {
-                            settingsLabel("应用版本", icon: "info.circle")
+                            settingsLabel(MobileLocalization.text("settings.form.l093", "应用版本"), icon: "info.circle")
                         }
                     }
                     legalDocumentRow(.privacy, icon: "hand.raised")
@@ -60,14 +64,14 @@ struct SettingsView: View {
                             Button(role: .destructive) {
                                 Task { await model.disconnectComputer() }
                             } label: {
-                                settingsLabel("断开连接", icon: "xmark.circle")
+                                settingsLabel(MobileLocalization.text("settings.session.l094", "断开连接"), icon: "xmark.circle")
                             }
                         }
                         if model.signedInAccount != nil {
                             Button(role: .destructive) {
                                 Task { await model.signOut() }
                             } label: {
-                                settingsLabel("退出登录", icon: "rectangle.portrait.and.arrow.right")
+                                settingsLabel(MobileLocalization.text("settings.session.l095", "退出登录"), icon: "rectangle.portrait.and.arrow.right")
                             }
                         }
                     }
@@ -80,7 +84,7 @@ struct SettingsView: View {
         .listSectionSpacing(14)
         .scrollContentBackground(.hidden)
         .background(RTTheme.page)
-        .navigationTitle("我的")
+        .navigationTitle(MobileLocalization.text("navigation.me", "我的"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingLogin, onDismiss: {
             model.changeLoginEmail()
@@ -90,7 +94,7 @@ struct SettingsView: View {
                 AppEdition.loginView()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("关闭登录", systemImage: "xmark") { showingLogin = false }
+                            Button(MobileLocalization.text("settings.session.l097", "关闭登录"), systemImage: "xmark") { showingLogin = false }
                                 .labelStyle(.iconOnly)
                                 .disabled(model.isAuthenticating)
                         }
@@ -114,6 +118,22 @@ struct SettingsView: View {
         }
     }
 
+
+    private var languagePicker: some View {
+        let localization = MobileLocalization.shared
+        return Picker(selection: Binding(
+            get: { localization.choice },
+            set: { localization.choice = $0 }
+        )) {
+            ForEach(MobileLocalization.Choice.allCases) { choice in
+                Text(choice.title).tag(choice)
+            }
+        } label: {
+            settingsLabel(MobileLocalization.text("settings.language", "语言"), icon: "globe")
+        }
+        .pickerStyle(.menu)
+    }
+
     private var workspacePicker: some View {
         Menu {
             ForEach(model.availableWorkspaces) { workspace in
@@ -132,7 +152,7 @@ struct SettingsView: View {
             LabeledContent {
                 Text(model.selectedWorkspaceName)
             } label: {
-                settingsLabel("工作区", icon: "square.grid.2x2")
+                settingsLabel(MobileLocalization.text("settings.workspace", "工作区"), icon: "square.grid.2x2")
             }
         }
     }

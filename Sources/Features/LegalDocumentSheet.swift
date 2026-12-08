@@ -11,8 +11,8 @@ enum LegalDocument: String, Identifiable {
 
     var title: String {
         switch self {
-        case .privacy: "隐私政策"
-        case .terms: "服务条款"
+        case .privacy: MobileLocalization.text("settings.legal.l040", "隐私政策")
+        case .terms: MobileLocalization.text("settings.legal.l041", "服务条款")
         }
     }
 }
@@ -33,14 +33,14 @@ struct LegalDocumentSheet: View {
                     .accessibilityHidden(page.state != .loaded)
                 switch page.state {
                 case .loading:
-                    ProgressView("正在加载")
+                    ProgressView(MobileLocalization.text("settings.legal.l042", "正在加载"))
                 case .loaded:
                     EmptyView()
                 case .failed:
                     ContentUnavailableView {
-                        Label("网页无法加载", systemImage: "exclamationmark.circle")
+                        Label(MobileLocalization.text("settings.legal.l043", "网页无法加载"), systemImage: "exclamationmark.circle")
                     } actions: {
-                        Button("重新加载") { page.load() }
+                        Button(MobileLocalization.text("settings.legal.l044", "重新加载")) { page.load() }
                             .buttonStyle(.bordered)
                     }
                 }
@@ -51,12 +51,12 @@ struct LegalDocumentSheet: View {
             .toolbar {
                 if page.canGoBack {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("返回上一页", systemImage: "chevron.left") { page.webView.goBack() }
+                        Button(MobileLocalization.text("settings.legal.l045", "返回上一页"), systemImage: "chevron.left") { page.webView.goBack() }
                             .labelStyle(.iconOnly)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("关闭", systemImage: "xmark") { dismiss() }
+                    Button(MobileLocalization.text("settings.legal.l046", "关闭"), systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
                 }
             }

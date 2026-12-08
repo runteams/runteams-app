@@ -107,15 +107,15 @@ struct RunTeamsActivityAttributes: ActivityAttributes {
         var totalCount: Int { max(activeCount + completedCount, (localItems ?? []).count + overflowCount) }
 
         var label: String {
-            if status == "attention" { return "需要处理" }
-            if activeCount > 0 { return "\(activeCount) 项进行中" }
-            if completedCount > 0 { return "\(completedCount) 项已完成" }
+            if status == "attention" { return MobileLocalization.live("live.status.l023", "需要处理") }
+            if activeCount > 0 { return MobileLocalization.live("live.status.l024", "%lld 项进行中", activeCount) }
+            if completedCount > 0 { return MobileLocalization.live("live.status.l025", "%lld 项已完成", completedCount) }
             return statusLabel(status)
         }
 
         var systemImage: String {
             switch status {
-            case "paused", "retry_wait": return "pause.circle.fill"
+            case "paused": return "pause.circle.fill"
             case "attention": return "exclamationmark.triangle.fill"
             case "completed", "succeeded": return "checkmark.circle.fill"
             case "failed", "cancelled": return "xmark.circle.fill"
@@ -149,16 +149,15 @@ struct RunTeamsActivityAttributes: ActivityAttributes {
 
 func statusLabel(_ status: String) -> String {
     switch status {
-    case "queued": return "准备运行"
-    case "retry_wait": return "等待重试"
-    case "running": return "运行中"
-    case "pausing": return "正在暂停"
-    case "paused": return "已暂停"
-    case "cancelling": return "正在终止"
-    case "attention": return "需要处理"
-    case "completed", "succeeded": return "已完成"
-    case "failed": return "运行失败"
-    case "cancelled": return "已终止"
-    default: return "状态更新"
+    case "queued": return MobileLocalization.live("live.status.l026", "准备运行")
+    case "running": return MobileLocalization.live("live.status.l028", "运行中")
+    case "pausing": return MobileLocalization.live("live.status.l029", "正在暂停")
+    case "paused": return MobileLocalization.live("live.status.l030", "已暂停")
+    case "cancelling": return MobileLocalization.live("live.status.l031", "正在终止")
+    case "attention": return MobileLocalization.live("live.status.l032", "需要处理")
+    case "completed", "succeeded": return MobileLocalization.live("live.status.l033", "已完成")
+    case "failed": return MobileLocalization.live("live.status.l034", "运行失败")
+    case "cancelled": return MobileLocalization.live("live.status.l035", "已终止")
+    default: return MobileLocalization.live("live.status.l036", "状态更新")
     }
 }

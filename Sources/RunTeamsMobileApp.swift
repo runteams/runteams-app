@@ -15,6 +15,7 @@ private struct MobileWindow: View {
     @StateObject private var notifications = NotificationManager()
     var body: some View {
         RootView()
+            .modifier(MobileFormattingLocale())
             .environmentObject(model)
             .environmentObject(notifications)
             .task {

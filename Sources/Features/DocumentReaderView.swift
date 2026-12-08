@@ -29,7 +29,7 @@ struct TaskDocumentList: View {
     @State private var catalogGeneration = UUID()
     @State private var showingAllLoaded = false
     @State private var loading = false
-    @State private var loadError: String?
+    @State private var loadError: Error?
 
     var body: some View {
         let all = documents + additional
@@ -64,7 +64,7 @@ struct TaskDocumentList: View {
                     if loading {
                         ProgressView().controlSize(.small)
                     } else {
-                        Text(hasPreview ? "查看全部" : "加载更多")
+                        Text(hasPreview ? MobileLocalization.text("document.preview.l067", "查看全部") : MobileLocalization.text("document.preview.l068", "加载更多"))
                     }
                 }
                 .font(.footnote.weight(.medium))
@@ -74,7 +74,7 @@ struct TaskDocumentList: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let loadError {
-                Text(loadError).font(.footnote).foregroundStyle(RTTheme.sub)
+                Text(loadError.localizedDescription).font(.footnote).foregroundStyle(RTTheme.sub)
             }
         }
         .onChange(of: documents.map(\.id)) {
@@ -98,7 +98,7 @@ struct TaskDocumentList: View {
             loadError = nil
         } catch {
             guard generation == catalogGeneration else { return }
-            loadError = error.localizedDescription
+            loadError = error
         }
     }
 }
@@ -120,11 +120,11 @@ private struct TaskDocumentRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if !document.readable && document.downloadable != true {
-                    Text("在电脑上打开")
+                    Text(MobileLocalization.text("document.preview.l069", "在电脑上打开"))
                         .font(.caption)
                         .foregroundStyle(RTTheme.ink2)
                 } else if document.isTaskReport {
-                    Text("任务报告")
+                    Text(MobileLocalization.text("document.preview.l070", "任务报告"))
                         .font(.caption2)
                         .foregroundStyle(RTTheme.ink2)
                 } else if document.downloadable == true && document.size > 0 {
@@ -152,17 +152,17 @@ struct DocumentReaderView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var content: MobileDocumentContent?
-    @State private var loadError: String?
+    @State private var loadError: Error?
     @State private var loadingMore = false
     @State private var download: Task<Void, Never>?
     @State private var downloaded: DownloadedTaskFile?
-    @State private var downloadError: String?
+    @State private var downloadError: Error?
     @State private var bytesReceived = 0
     @State private var transferSize: Int?
     @State private var paused = false
     @State private var preparingShare = false
     @State private var showsShare = false
-    @State private var shareError: String?
+    @State private var shareError: Error?
 
     private var automaticallyPreviews: Bool {
         document.fileType?.conforms(to: .image) == true || document.fileType?.conforms(to: .pdf) == true
@@ -188,35 +188,35 @@ struct DocumentReaderView: View {
                 if document.readable && document.downloadable == true {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(action: shareOriginal) {
-                            Label("分享", systemImage: "square.and.arrow.up")
+                            Label(MobileLocalization.text("document.preview.l071", "分享"), systemImage: "square.and.arrow.up")
                                 .labelStyle(.iconOnly)
                                 .opacity(preparingShare ? 0 : 1)
                                 .overlay {
                                     if preparingShare { ProgressView().controlSize(.small) }
                                 }
                         }
-                        .accessibilityLabel(preparingShare ? "正在准备分享" : "分享")
+                        .accessibilityLabel(preparingShare ? MobileLocalization.text("document.preview.l072", "正在准备分享") : MobileLocalization.text("document.preview.l073", "分享"))
                         .disabled(preparingShare)
                     }
                 } else if let downloaded, automaticallyPreviews {
                     ToolbarItem(placement: .topBarLeading) {
                         ShareLink(item: downloaded.url) {
-                            Label("分享", systemImage: "square.and.arrow.up")
+                            Label(MobileLocalization.text("document.preview.l074", "分享"), systemImage: "square.and.arrow.up")
                                 .labelStyle(.iconOnly)
                         }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(MobileLocalization.text("document.preview.l075", "完成")) { dismiss() }
                 }
             }
-            .alert("无法分享文件", isPresented: Binding(
+            .alert(MobileLocalization.text("document.preview.l076", "无法分享文件"), isPresented: Binding(
                 get: { shareError != nil },
                 set: { if !$0 { shareError = nil } }
             )) {
-                Button("好", role: .cancel) {}
+                Button(MobileLocalization.text("document.preview.l077", "好"), role: .cancel) {}
             } message: {
-                Text(shareError ?? "")
+                Text(shareError?.localizedDescription ?? "")
             }
             .sheet(isPresented: $showsShare) {
                 if let downloaded {
@@ -253,18 +253,18 @@ struct DocumentReaderView: View {
                         .foregroundStyle(RTTheme.ink2)
                     if let downloaded {
                         ShareLink(item: downloaded.url) {
-                            Label("分享或存储文件", systemImage: "square.and.arrow.up")
+                            Label(MobileLocalization.text("document.download.l078", "分享或存储文件"), systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(RTActionStyle(kind: .primary))
                     } else if download != nil {
                         downloadProgress
-                        Button("暂停下载") { download?.cancel() }.foregroundStyle(RTTheme.ink2)
+                        Button(MobileLocalization.text("document.download.l079", "暂停下载")) { download?.cancel() }.foregroundStyle(RTTheme.ink2)
                     } else {
                         if let downloadError {
-                            Text(downloadError).font(.footnote).foregroundStyle(RTTheme.sub)
+                            Text(downloadError.localizedDescription).font(.footnote).foregroundStyle(RTTheme.sub)
                                 .multilineTextAlignment(.center)
                         }
-                        Button(paused || bytesReceived > 0 ? "继续下载" : "下载原件") { startDownload() }
+                        Button(paused || bytesReceived > 0 ? MobileLocalization.text("document.download.l080", "继续下载") : MobileLocalization.text("document.download.l081", "下载原件")) { startDownload() }
                             .buttonStyle(RTActionStyle(kind: .primary))
                     }
                 }
@@ -278,15 +278,16 @@ struct DocumentReaderView: View {
     private var downloadProgress: some View {
         if let size = transferSize, size > 0 {
             ProgressView(value: Double(bytesReceived), total: Double(size)) {
-                Text("正在下载").font(.footnote)
+                Text(MobileLocalization.text("document.download.l082", "正在下载")).font(.footnote)
             } currentValueLabel: {
-                Text(ByteCountFormatter.string(fromByteCount: Int64(bytesReceived), countStyle: .file)
-                     + " / " + ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                Text(MobileLocalization.text("document.download.progress", "%@ / %@",
+                    Int64(bytesReceived).formatted(.byteCount(style: .file).locale(MobileLocalization.locale)),
+                    Int64(size).formatted(.byteCount(style: .file).locale(MobileLocalization.locale))))
                     .font(.caption.monospacedDigit()).foregroundStyle(RTTheme.sub)
             }
             .tint(RTTheme.ink)
         } else {
-            ProgressView("正在连接电脑").font(.footnote).foregroundStyle(RTTheme.sub)
+            ProgressView(MobileLocalization.text("document.download.l083", "正在连接电脑")).font(.footnote).foregroundStyle(RTTheme.sub)
         }
     }
 
@@ -322,9 +323,9 @@ struct DocumentReaderView: View {
                 if Task.isCancelled {
                     paused = true
                 } else if forSharing {
-                    shareError = error.localizedDescription
+                    shareError = error
                 } else {
-                    downloadError = error.localizedDescription
+                    downloadError = error
                 }
             }
         }
@@ -362,8 +363,8 @@ struct DocumentReaderView: View {
     private func readingFooter(offset: Int, viewportHeight: CGFloat) -> some View {
         if let loadError {
             VStack(alignment: .leading, spacing: 6) {
-                Text(loadError).font(.footnote).foregroundStyle(RTTheme.sub)
-                Button("重试") { self.loadError = nil }.font(.footnote)
+                Text(loadError.localizedDescription).font(.footnote).foregroundStyle(RTTheme.sub)
+                Button(MobileLocalization.text("document.preview.l084", "重试")) { self.loadError = nil }.font(.footnote)
             }
         } else {
             GeometryReader { marker in
@@ -373,7 +374,7 @@ struct DocumentReaderView: View {
                     Spacer()
                     if loadingMore {
                         ProgressView().controlSize(.small)
-                            .accessibilityLabel("正在读取后续内容")
+                            .accessibilityLabel(MobileLocalization.text("document.preview.l085", "正在读取后续内容"))
                     }
                     Spacer()
                 }
@@ -386,7 +387,7 @@ struct DocumentReaderView: View {
     }
 
     private var loadingView: some View {
-        ProgressView("正在读取文档…")
+        ProgressView(MobileLocalization.text("document.preview.l086", "正在读取文档"))
             .font(.footnote)
             .foregroundStyle(RTTheme.sub)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -394,7 +395,7 @@ struct DocumentReaderView: View {
 
     private var failureView: some View {
         RTCenteredState {
-            RTLoadFailure(title: "无法读取文档") { await load() }
+            RTLoadFailure(title: MobileLocalization.text("document.preview.l087", "无法读取文档")) { await load() }
         }
     }
 
@@ -410,7 +411,7 @@ struct DocumentReaderView: View {
             content = page
             loadError = nil
         } catch {
-            if !Task.isCancelled { loadError = error.localizedDescription }
+            if !Task.isCancelled { loadError = error }
         }
     }
 
@@ -420,7 +421,7 @@ struct DocumentReaderView: View {
             loadError = nil
         } catch {
             content = nil
-            loadError = error.localizedDescription
+            loadError = error
         }
     }
 
@@ -444,6 +445,7 @@ private struct TaskPDFPreview: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
+        view.accessibilityIdentifier = "task-pdf-preview"
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.backgroundColor = UIColor(RTTheme.page)
@@ -484,7 +486,8 @@ private struct TaskImagePreview: UIViewRepresentable {
             backgroundColor = UIColor(RTTheme.page)
             imageView.contentMode = .scaleAspectFit
             imageView.isAccessibilityElement = true
-            imageView.accessibilityLabel = "图片预览"
+            imageView.accessibilityIdentifier = "task-image-preview"
+            imageView.accessibilityLabel = MobileLocalization.text("document.preview.l088", "图片预览")
             addSubview(imageView)
             maximumZoomScale = 4
             delegate = self

@@ -2,6 +2,7 @@ name: RunTeamsMobile
 options:
   bundleIdPrefix: ai.runteams
   developmentLanguage: zh-Hans
+  knownRegions: [en, zh-Hans]
   deploymentTarget:
     iOS: "17.0"
 settings:

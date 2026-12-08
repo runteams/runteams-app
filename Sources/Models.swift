@@ -97,20 +97,42 @@ struct TaskExecutionSummary: Codable, Identifiable, Hashable, Sendable {
     let updatedAt: Date
     var title: String? = nil
     var returnTo: String? = nil
+    var titleKey: String? = nil
+    var summaryKey: String? = nil
+
+    var displayTitle: String {
+        if let title { return titleKey.map { MobileLocalization.text($0, title) } ?? title }
+        if status == "cancelled" { return MobileLocalization.text("workRecords.executionCanceled", "执行已取消") }
+        return positionName ?? MobileLocalization.text("workRecords.executionDetail", "运行详情")
+    }
+
+    var displaySummary: String? {
+        guard let summary else { return nil }
+        return summaryKey.map { MobileLocalization.text($0, summary) } ?? summary
+    }
 
     var status: String { WorkflowSummary.mobileStatus(for: state) }
     var statusLabel: String {
-        switch state {
-        case "human_requested": return "曾请求人工处理"
-        case "human_handled": return "已人工处理"
-        case "handed_off": return "已交接"
-        case "returned": return returnTo.map { "已退回\($0)" } ?? "已退回"
-        default: return WorkflowSummary.label(for: status)
+        switch status {
+        case "queued": return MobileLocalization.text("task.history.state.ready", "等待开始")
+        case "running": return MobileLocalization.text("task.history.state.running", "进行中")
+        case "waiting": return MobileLocalization.text("task.history.state.needs_approval", "等待审批")
+        case "needs_input": return MobileLocalization.text("task.history.state.needs_human", "待处理")
+        case "blocked": return MobileLocalization.text("task.history.state.blocked", "暂时无法继续")
+        case "failed": return MobileLocalization.text("task.history.state.failed", "运行失败")
+        case "cancelled": return MobileLocalization.text("task.history.state.canceled", "已取消")
+        case "human_requested": return MobileLocalization.text("task.event.l207", "曾请求人工处理")
+        case "human_handled": return MobileLocalization.text("task.event.l208", "已人工处理")
+        case "handed_off": return MobileLocalization.text("task.event.l209", "已交接")
+        case "returned": return returnTo.map { MobileLocalization.text("task.event.l210", "已退回%@", $0) }
+            ?? MobileLocalization.text("task.event.l211", "已退回")
+        case "paused", "succeeded", "interrupted": return WorkflowSummary.label(for: status)
+        default: return MobileLocalization.text("task.history.state.unknown", "状态未知")
         }
     }
 
     func document(workflow: String) -> TaskDocument {
-        TaskDocument(id: "\(workflow)/execution-\(id)", name: title ?? "执行详情", kind: "markdown",
+        TaskDocument(id: "\(workflow)/execution-\(id)", name: displayTitle, kind: "markdown",
                      readable: true, size: 0, positionName: positionName ?? "", employeeName: "",
                      revision: nil, revisedByHuman: nil, createdAt: nil)
     }
@@ -120,7 +142,6 @@ struct MobileTaskPanel: Codable, Hashable, Sendable {
     let currentResult: String?
     let stopReason: String?
     let currentExecution: TaskExecutionSummary?
-    let hidePassiveStatus: Bool?
     let history: [TaskExecutionSummary]
     let hasMore: Bool
 }
@@ -130,15 +151,14 @@ struct DesktopTaskControl: Codable, Hashable, Sendable {
         case pause, resume
         case continueExecution = "continue"
 
-        var title: String { self == .pause ? "暂停" : "继续" }
+        var title: String { self == .pause ? MobileLocalization.text("task.control.l213", "暂停") : MobileLocalization.text("task.control.l214", "继续") }
         var icon: String { self == .pause ? "pause.fill" : "play.fill" }
-        var progressTitle: String { self == .pause ? "正在暂停" : "正在恢复工作" }
     }
 
     enum Phase: String, Codable, Sendable {
         case pausing, resuming
 
-        var title: String { self == .pausing ? "正在暂停" : "正在恢复工作" }
+        var title: String { self == .pausing ? MobileLocalization.text("task.control.l217", "正在暂停") : MobileLocalization.text("task.control.l218", "正在恢复工作") }
     }
 
     let action: Action?
@@ -147,42 +167,49 @@ struct DesktopTaskControl: Codable, Hashable, Sendable {
 }
 
 enum TaskListState: String, CaseIterable {
-    case attention, blocked, running, ready, paused, completed, stopped
+    case attention, blocked, running, ready, paused, completed
 
-    init(status: String, hasAction: Bool = false) {
+    init?(status: String, hasAction: Bool = false) {
         switch status {
-        case "waiting": self = .attention
-        case "needs_input", "blocked": self = hasAction ? .attention : .blocked
+        case "waiting", "needs_input", "blocked": self = hasAction ? .attention : .blocked
         case "running": self = .running
-        case "queued", "retry_wait", "idle": self = .ready
+        case "queued", "idle": self = .ready
         case "paused": self = .paused
         case "interrupted", "failed": self = .blocked
         case "succeeded": self = .completed
-        case "cancelled": self = .stopped
+        case "cancelled": return nil
         default: self = .blocked
         }
     }
 
     var title: String {
         switch self {
-        case .attention: return "待处理"
-        case .blocked: return "执行异常"
-        case .running: return "运行中"
-        case .ready: return "等待开始"
-        case .paused: return "已暂停"
-        case .completed: return "正常完成"
-        case .stopped: return "已终止"
+        case .attention: return MobileLocalization.text("task.rollup.l219", "待处理")
+        case .blocked: return MobileLocalization.text("task.rollup.l220", "暂时无法继续")
+        case .running: return MobileLocalization.text("task.rollup.l221", "进行中")
+        case .ready: return MobileLocalization.text("task.rollup.l222", "等待开始")
+        case .paused: return MobileLocalization.text("task.rollup.l223", "已暂停")
+        case .completed: return MobileLocalization.text("task.rollup.completed", "已完成")
         }
     }
 
-    func badgeStatus(applyingTo status: String) -> String {
+}
+
+enum TaskDetailStatus: Equatable {
+    case queued, running, pausing, resuming, completed, ended
+
+    var title: String {
         switch self {
-        case .attention: return "needs_input"
-        case .blocked: return "blocked"
-        case .ready: return "queued"
-        default: return status
+        case .queued: return TaskListState.ready.title
+        case .running: return TaskListState.running.title
+        case .pausing: return DesktopTaskControl.Phase.pausing.title
+        case .resuming: return DesktopTaskControl.Phase.resuming.title
+        case .completed: return TaskListState.completed.title
+        case .ended: return MobileLocalization.text("task.rollup.l225", "已结束")
         }
     }
+
+    var showsActivity: Bool { self != .completed && self != .ended }
 }
 
 struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
@@ -210,21 +237,40 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
     var taskControl: DesktopTaskControl? = nil
     var desktopListState: String? = nil
     var taskPanelAvailable: Bool? = nil
+    var launchFailed: Bool? = nil
+    var repairAvailable: Bool? = nil
+    var workConversationAvailable: Bool? = nil
+    var taskConfiguration: DesktopDecision? = nil
 
     var primaryAvatar: TaskAvatarReference? {
         (pipelineAvatar ?? employeeAvatar)?.onWorkflow(id)
     }
 
     var isActive: Bool {
-        ["queued", "retry_wait", "running"].contains(status)
+        ["queued", "running"].contains(status)
     }
 
-    var isDiscardedPipelineTask: Bool { taskPanelAvailable == true && status == "cancelled" }
+    var isLaunchFailure: Bool { launchFailed == true }
 
     var listState: TaskListState? {
-        if isDiscardedPipelineTask { return nil }
+        if status == "cancelled" { return nil }
+        if taskControl?.phase == .resuming { return .running }
+        if isLaunchFailure || status == "failed" || status == "interrupted" { return .blocked }
         if let desktopListState, let state = TaskListState(rawValue: desktopListState) { return state }
-        return TaskListState(status: status, hasAction: decision != nil)
+        return TaskListState(status: status, hasAction: decision.map { $0.disabledReason == nil } == true)
+    }
+
+    func detailStatus(requested: DesktopTaskControl.Action? = nil) -> TaskDetailStatus? {
+        if status == "cancelled" { return .ended }
+        if let requested { return requested == .pause ? .pausing : .resuming }
+        if let phase = taskControl?.phase { return phase == .pausing ? .pausing : .resuming }
+        if isLaunchFailure { return nil }
+        switch status {
+        case "queued", "idle": return .queued
+        case "running": return .running
+        case "succeeded": return .completed
+        default: return nil
+        }
     }
 
     var statusLabel: String {
@@ -236,7 +282,6 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
         case "ready": return "queued"
         case "completed": return "succeeded"
         case "canceled": return "cancelled"
-        case "waiting_retry": return "retry_wait"
         case "needs_human": return "needs_input"
         case "needs_approval": return "waiting"
         default: return state
@@ -245,17 +290,16 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
 
     static func label(for status: String) -> String {
         switch status {
-        case "queued": return "队列中"
-        case "retry_wait": return "等待重试"
-        case "running": return "运行中"
-        case "needs_input": return "等待回复"
-        case "waiting": return "等待确认"
-        case "paused": return "已暂停"
-        case "blocked": return "已阻塞"
-        case "interrupted": return "已中断"
-        case "succeeded": return "已完成"
-        case "failed": return "失败"
-        case "cancelled": return "已终止"
+        case "queued": return MobileLocalization.text("task.status.l227", "等待开始")
+        case "running": return MobileLocalization.text("task.status.l229", "进行中")
+        case "needs_input": return MobileLocalization.text("task.status.l230", "等待回复")
+        case "waiting": return MobileLocalization.text("task.status.l231", "等待审批")
+        case "paused": return MobileLocalization.text("task.status.l232", "已暂停")
+        case "blocked": return MobileLocalization.text("task.status.l233", "暂时无法继续")
+        case "interrupted": return MobileLocalization.text("task.status.l234", "已中断")
+        case "succeeded": return MobileLocalization.text("task.status.l235", "已完成")
+        case "failed": return MobileLocalization.text("task.status.l236", "失败")
+        case "cancelled": return MobileLocalization.text("task.status.l237", "已停止")
         default: return status
         }
     }
@@ -265,7 +309,7 @@ struct WorkflowSummary: Codable, Identifiable, Hashable, Sendable {
         case "succeeded": return .success
         case "failed", "interrupted": return .failure
         case "cancelled": return .neutral
-        case "retry_wait", "waiting", "needs_input", "blocked", "paused": return .waiting
+        case "waiting", "needs_input", "blocked", "paused": return .waiting
         default: return .running
         }
     }
@@ -312,7 +356,7 @@ struct TaskDocument: Codable, Identifiable, Hashable, Sendable {
     /// 审批要看得出自己批的是哪一版：人工改过的版本必须显式标出来。
     var revisionLabel: String {
         guard let revision, revision > 1 else { return "" }
-        return revisedByHuman == true ? "第 \(revision) 版 你修订过" : "第 \(revision) 版"
+        return revisedByHuman == true ? MobileLocalization.text("document.revision.l238", "第 %lld 版 你修订过", revision) : MobileLocalization.text("document.revision.l239", "第 %lld 版", revision)
     }
 
     var detailLabel: String {
@@ -338,18 +382,17 @@ struct WorkflowTask: Codable, Identifiable, Hashable, Sendable {
     var statusLabel: String {
         if let desktopStatus { return desktopStatus }
         switch status {
-        case "idle": return "待运行"
-        case "queued": return "排队中"
-        case "retry_wait": return "等待重试"
-        case "running": return "运行中"
-        case "waiting": return "等待确认"
-        case "paused": return "已暂停"
-        case "needs_input": return "等待回复"
-        case "blocked": return "阻塞"
-        case "succeeded": return "已完成"
-        case "failed": return "失败"
-        case "cancelled": return "已终止"
-        case "interrupted": return "已中断"
+        case "idle": return MobileLocalization.text("board.status.l240", "待运行")
+        case "queued": return MobileLocalization.text("board.status.l241", "排队中")
+        case "running": return MobileLocalization.text("board.status.l243", "进行中")
+        case "waiting": return MobileLocalization.text("board.status.l244", "等待审批")
+        case "paused": return MobileLocalization.text("board.status.l245", "已暂停")
+        case "needs_input": return MobileLocalization.text("board.status.l246", "等待回复")
+        case "blocked": return MobileLocalization.text("board.status.l247", "阻塞")
+        case "succeeded": return MobileLocalization.text("board.status.l248", "已完成")
+        case "failed": return MobileLocalization.text("board.status.l249", "失败")
+        case "cancelled": return MobileLocalization.text("board.status.l250", "已停止")
+        case "interrupted": return MobileLocalization.text("board.status.l251", "已中断")
         default: return status
         }
     }
@@ -358,7 +401,7 @@ struct WorkflowTask: Codable, Identifiable, Hashable, Sendable {
         switch status {
         case "running": return .running
         case "queued": return .running
-        case "waiting", "needs_input", "blocked", "retry_wait", "paused": return .waiting
+        case "waiting", "needs_input", "blocked", "paused": return .waiting
         case "succeeded": return .success
         case "failed", "cancelled", "interrupted": return .failure
         default: return .neutral
@@ -375,6 +418,11 @@ struct PipelinePosition: Codable, Identifiable, Hashable, Sendable {
     var avatar: TaskAvatarReference? = nil
     var kind: String? = nil
     var employeeKey: String? = nil
+    var usesUnassignedName: Bool? = nil
+
+    var displayName: String {
+        usesUnassignedName == true ? MobileLocalization.text("companion.l038", "待分配") : name
+    }
 }
 
 struct PipelineBoard: Codable, Identifiable, Hashable, Sendable {
@@ -478,13 +526,18 @@ struct DesktopDecision: Codable, Hashable, Sendable {
         let label, note: String?
         let options: [String]?
         let value: DecisionValue?
+        var required: Bool? = nil
     }
     let kind, token, question, context: String
-    let submitLabel, disabledReason: String?
+    let disabledReason: String?
     let options, topics: [Option]
     let requiredFields: [String]
     let fields: [Field]
-    var configurationBefore: Bool? = nil
+    var previousExecution: String? = nil
+    var applications: [TaskApplicationRequirement]? = nil
+
+    // A new revision refreshes saved values without discarding this visit's draft.
+    var identity: String { token.split(separator: ":", maxSplits: 2).prefix(2).joined(separator: ":") }
 }
 
 enum DecisionValue: Codable, Hashable, Sendable {
@@ -509,4 +562,35 @@ enum DecisionValue: Codable, Hashable, Sendable {
 struct DesktopAnswer: Codable, Sendable {
     let workflow, token, choice, response: String
     let fields: [String: DecisionValue]
+}
+
+
+struct TaskApplicationRequirement: Codable, Hashable, Sendable {
+    let name: String
+    let toolkits: [String]
+}
+
+struct TaskApplicationGroup: Codable, Hashable, Sendable {
+    struct Service: Codable, Hashable, Sendable, Identifiable {
+        struct Account: Codable, Hashable, Sendable, Identifiable {
+            let id, name: String
+        }
+
+        let id, name: String
+        let connected: Bool
+        let accounts: [Account]
+    }
+
+    let name: String
+    let ready: Bool
+    let services: [Service]
+}
+
+struct TaskAssistance: Codable, Hashable, Sendable {
+    struct Message: Codable, Hashable, Sendable, Identifiable {
+        let id, role, text: String
+    }
+
+    let messages: [Message]
+    let active: Bool
 }

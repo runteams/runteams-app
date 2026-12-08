@@ -10,11 +10,13 @@ enum AppSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .tasks: return "任务"
-        case .board: return "看板"
-        case .settings: return "我的"
+        case .tasks: return MobileLocalization.text("navigation.tasks", "任务")
+        case .board: return MobileLocalization.text("navigation.board", "看板")
+        case .settings: return MobileLocalization.text("navigation.me", "我的")
         }
     }
+
+    static var taskDetailTitle: String { MobileLocalization.text("navigation.taskDetail", "任务详情") }
 
     var symbol: String {
         switch self {
@@ -34,6 +36,7 @@ struct RootView: View {
     @EnvironmentObject private var notifications: NotificationManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var selection: AppSection = .tasks
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var activityPath = NavigationPath()
@@ -55,10 +58,10 @@ struct RootView: View {
             }
         }
         .tint(Color.accentColor)
-        .alert("出现问题", isPresented: errorBinding) {
-            Button("好", role: .cancel) { model.errorMessage = nil; model.commandErrorMessage = nil }
+        .alert(MobileLocalization.text("navigation.l146", "出现问题"), isPresented: errorBinding) {
+            Button(MobileLocalization.text("navigation.l147", "好"), role: .cancel) { model.errorMessage = nil; model.commandErrorMessage = nil }
         } message: {
-            Text(model.commandErrorMessage ?? model.errorMessage ?? "未知错误")
+            Text(model.commandErrorMessage ?? model.errorMessage ?? MobileLocalization.text("navigation.l148", "未知错误"))
         }
         .overlay(alignment: .top) {
             if let foregroundPush {
@@ -158,14 +161,14 @@ struct RootView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(RTTheme.sub)
-                    .accessibilityLabel("正在恢复登录")
+                    .accessibilityLabel(MobileLocalization.text("account.restore.l149", "正在恢复登录"))
                     .accessibilityIdentifier("login-session-progress")
                 if let notice = model.connectionNotice {
                     Text(notice)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Button("立即重试") {
+                    Button(MobileLocalization.text("account.restore.l150", "立即重试")) {
                         Task { await model.bootstrap() }
                     }
                     .buttonStyle(.bordered)
@@ -182,7 +185,7 @@ struct RootView: View {
         return RTCenteredState {
             VStack(spacing: 16) {
                 RTEmptyArtwork(illustration: .desktop, width: 192)
-                Text(needsPairing ? "连接电脑" : "等待电脑上线")
+                Text(needsPairing ? MobileLocalization.text("connection.l151", "连接电脑") : MobileLocalization.text("connection.l152", "等待电脑上线"))
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(RTTheme.ink)
                 if hasSession, let notice = model.connectionNotice {
@@ -199,7 +202,7 @@ struct RootView: View {
     private var mobileAccessCheckView: some View {
         if model.workspaceAccessEnded {
             workspaceUnavailableView(
-                title: "组织访问已结束",
+                title: MobileLocalization.text("access.l153", "组织访问已结束"),
                 illustration: .organization
             )
         } else {
@@ -210,10 +213,10 @@ struct RootView: View {
                         ProgressView()
                             .controlSize(.small)
                             .tint(RTTheme.sub)
-                            .accessibilityLabel("正在检查账号")
+                            .accessibilityLabel(MobileLocalization.text("access.l154", "正在检查账号"))
                             .accessibilityIdentifier("login-access-progress")
                     } else {
-                        RTLoadFailure(title: "暂时无法确认账号权益", busy: model.isCheckingEntitlements) {
+                        RTLoadFailure(title: MobileLocalization.text("access.l155", "暂时无法确认账号权益"), busy: model.isCheckingEntitlements) {
                             if await model.refreshAccountEntitlements(), model.hasMobileAppAccess {
                                 await model.load()
                             }
@@ -235,7 +238,7 @@ struct RootView: View {
                 Text(title)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(RTTheme.ink)
-                Button("前往「我的」") { selection = .settings }
+                Button(MobileLocalization.text("access.l156", "前往「我的」")) { selection = .settings }
                     .buttonStyle(RTActionStyle(kind: .primary))
                     .frame(maxWidth: 184)
                     .padding(.top, 24)
@@ -260,12 +263,12 @@ struct RootView: View {
         } else if model.isMobileAccessPending {
             mobileAccessCheckView
         } else if model.lacksWorkspaceReadAccess {
-            workspaceUnavailableView(title: "无法查看当前工作区")
+            workspaceUnavailableView(title: MobileLocalization.text("access.l157", "无法查看当前工作区"))
         } else if model.snapshot == nil && !model.selectedWorkspaceID.isEmpty {
-            workspaceUnavailableView(title: "无法查看当前工作区")
+            workspaceUnavailableView(title: MobileLocalization.text("access.l158", "无法查看当前工作区"))
         } else if model.snapshot == nil {
             if model.isLoading && !model.isWaitingForDesktop {
-                RTCenteredState { ProgressView("正在同步任务…") }
+                RTCenteredState { ProgressView(MobileLocalization.text("access.l159", "正在同步任务")) }
                     .background(RTTheme.page)
             } else {
                 desktopConnectionView
@@ -282,7 +285,7 @@ struct RootView: View {
             NavigationStack(path: $activityPath) {
                 taskListRoot
                     .taskBackButtonSpacing()
-                    .navigationTitle("任务")
+                    .navigationTitle(AppSection.tasks.title)
                     .navigationBarHidden(true)
                     .navigationDestination(for: String.self) { RunDetailView(workflowID: $0) }
             }
@@ -290,7 +293,7 @@ struct RootView: View {
             NavigationStack(path: $boardPath) {
                 taskAccess(in: .board) { PipelineBoardView() }
                     .taskBackButtonSpacing()
-                    .navigationTitle("看板")
+                    .navigationTitle(AppSection.board.title)
                     .navigationBarTitleDisplayMode(.inline)
                     .navigationDestination(for: String.self) { RunDetailView(workflowID: $0) }
             }
@@ -311,7 +314,7 @@ struct RootView: View {
         HStack(spacing: 8) {
             BrandMark(size: 28)
                 .accessibilityHidden(true)
-            Text("任务")
+            Text(AppSection.tasks.title)
                 .font(.system(size: 26, weight: .semibold))
                 .tracking(-0.4)
                 .foregroundStyle(RTTheme.ink)
@@ -353,7 +356,7 @@ struct RootView: View {
     }
 
     private var phoneLayout: some View {
-        PhoneTabs(selection: $selection, model: model,
+        PhoneTabs(selection: $selection, model: model, locale: locale,
                   activityNavigationID: activityNavigationID, boardNavigationID: boardNavigationID) { section in
             switch section {
             case .tasks:
@@ -422,7 +425,7 @@ struct RootView: View {
     @ViewBuilder
     private var offlineBanner: some View {
         if let snapshot = model.snapshot,
-           let message = snapshot.host.isOnline ? model.connectionNotice : "电脑离线 · 显示上次同步内容" {
+           let message = snapshot.host.isOnline ? model.connectionNotice : MobileLocalization.text("connection.l160", "电脑离线。显示上次同步的内容。") {
             Text(message)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(RTTheme.run)
@@ -517,6 +520,7 @@ struct RootView: View {
 private struct PhoneTabs: UIViewControllerRepresentable {
     @Binding var selection: AppSection
     @ObservedObject var model: AppModel
+    let locale: Locale
     let activityNavigationID: UUID
     let boardNavigationID: UUID
     let content: (AppSection) -> AnyView
@@ -562,6 +566,7 @@ private struct PhoneTabs: UIViewControllerRepresentable {
         private weak var model: AppModel?
         private var activityNavigationID: UUID?
         private var boardNavigationID: UUID?
+        private var appliedLocale: Locale?
 
         func makeTabs() -> [UIViewController] {
             taskRoot.navigationItem.title = AppSection.tasks.title
@@ -589,17 +594,42 @@ private struct PhoneTabs: UIViewControllerRepresentable {
             taskRoot.rootView = AnyView(view.content(.tasks).environment(\.pushRunDetail, { [weak self] id in
                 guard let self else { return }
                 self.pushRun(id, on: self.tasks)
-            }))
+            }).environment(\.locale, view.locale))
             boardRoot.rootView = AnyView(view.content(.board).environment(\.pushRunDetail, { [weak self] id in
                 guard let self else { return }
                 self.pushRun(id, on: self.board)
-            }))
-            settingsRoot.rootView = view.content(.settings)
+            }).environment(\.locale, view.locale))
+            settingsRoot.rootView = AnyView(view.content(.settings).environment(\.locale, view.locale))
+            if appliedLocale != view.locale {
+                appliedLocale = view.locale
+                updateTitles(in: controller)
+            }
             let count = view.model.snapshot?.tasksNeedingAttention ?? 0
             tasks.tabBarItem.badgeValue = count == 0 ? nil : String(count)
             if let index = AppSection.allCases.firstIndex(of: view.selection), controller.selectedIndex != index {
                 controller.selectedIndex = index
             }
+        }
+
+        private func updateTitles(in controller: UITabBarController) {
+            taskRoot.navigationItem.title = AppSection.tasks.title
+            boardRoot.navigationItem.title = AppSection.board.title
+            for stack in [tasks, board] {
+                for detail in stack.viewControllers.dropFirst() {
+                    detail.navigationItem.title = AppSection.taskDetailTitle
+                }
+            }
+            guard let children = controller.viewControllers else { return }
+            for (section, child) in zip(AppSection.allCases, children) {
+                child.tabBarItem.title = section.title
+            }
+            if #available(iOS 18.0, *), controller.tabs.count == AppSection.allCases.count {
+                for (section, tab) in zip(AppSection.allCases, controller.tabs) {
+                    tab.title = section.title
+                }
+            }
+            // Refresh UIKit’s tab presentation while keeping the navigation controllers.
+            controller.setViewControllers(children, animated: false)
         }
 
         func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
@@ -610,7 +640,7 @@ private struct PhoneTabs: UIViewControllerRepresentable {
             guard let model, navigation.viewControllers.count == 1 else { return }
             let detail = UIHostingController(rootView: AnyView(EmptyView()))
             detail.hidesBottomBarWhenPushed = true
-            detail.navigationItem.title = "任务详情"
+            detail.navigationItem.title = AppSection.taskDetailTitle
             let appearance = navigation.navigationBar.standardAppearance.copy()
             appearance.configureWithOpaqueBackground()
             appearance.backgroundColor = UIColor(RTTheme.page)
@@ -621,6 +651,7 @@ private struct PhoneTabs: UIViewControllerRepresentable {
             detail.navigationItem.compactScrollEdgeAppearance = appearance
             detail.rootView = AnyView(RunDetailView(workflowID: id)
                 .environmentObject(model)
+                .modifier(MobileFormattingLocale())
                 .tint(Color.accentColor))
             navigation.pushViewController(detail, animated: true)
         }
@@ -719,7 +750,7 @@ private struct ForegroundPushBanner: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .accessibilityLabel("关闭")
+            .accessibilityLabel(MobileLocalization.text("notification.l162", "关闭"))
         }
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -749,5 +780,11 @@ private struct ForegroundPushBanner: View {
         case "failed": return RTTheme.block
         default: return RTTheme.ok
         }
+    }
+}
+
+struct MobileFormattingLocale: ViewModifier {
+    func body(content: Content) -> some View {
+        content.environment(\.locale, MobileLocalization.locale)
     }
 }
