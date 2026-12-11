@@ -1244,7 +1244,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set up Composio in Skills and Tools on your computer."
+            "value": "Set up Composio in Skills & tools on your computer."
           }
         }
       }
@@ -1694,7 +1694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "System Default"
+            "value": "System default"
           }
         }
       }
@@ -1762,7 +1762,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs Attention"
+            "value": "Needs attention"
           }
         }
       }
@@ -1779,7 +1779,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "In progress"
           }
         }
       }
@@ -1932,7 +1932,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Privacy Policy"
+            "value": "Privacy policy"
           }
         }
       }
@@ -1949,7 +1949,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms of Service"
+            "value": "Terms of service"
           }
         }
       }
@@ -2017,7 +2017,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go Back"
+            "value": "Go back"
           }
         }
       }
@@ -2225,7 +2225,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan QR Code"
+            "value": "Scan QR code"
           }
         }
       }
@@ -2463,7 +2463,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View All"
+            "value": "View all"
           }
         }
       }
@@ -2480,7 +2480,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load More"
+            "value": "Load more"
           }
         }
       }
@@ -2497,7 +2497,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open on Your Computer"
+            "value": "Open on computer"
           }
         }
       }
@@ -2514,7 +2514,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Report"
+            "value": "Task report"
           }
         }
       }
@@ -2650,7 +2650,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share or Save File"
+            "value": "Share or save"
           }
         }
       }
@@ -2667,7 +2667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause Download"
+            "value": "Pause download"
           }
         }
       }
@@ -2684,7 +2684,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume Download"
+            "value": "Resume download"
           }
         }
       }
@@ -2701,7 +2701,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download Original"
+            "value": "Download original"
           }
         }
       }
@@ -2871,7 +2871,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign In"
+            "value": "Sign in"
           }
         }
       }
@@ -2888,7 +2888,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan QR Code"
+            "value": "Scan QR code"
           }
         }
       }
@@ -2905,7 +2905,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "App Version"
+            "value": "App version"
           }
         }
       }
@@ -2939,7 +2939,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign Out"
+            "value": "Sign out"
           }
         }
       }
@@ -2973,7 +2973,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Close Sign-In"
+            "value": "Close sign-in"
           }
         }
       }
@@ -3024,7 +3024,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Needs Attention"
+            "value": "Task needs attention"
           }
         }
       }
@@ -3041,7 +3041,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Failed"
+            "value": "Task failed"
           }
         }
       }
@@ -3058,7 +3058,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Progress"
+            "value": "Task progress"
           }
         }
       }
@@ -3075,7 +3075,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Completed"
+            "value": "Task completed"
           }
         }
       }
@@ -3092,7 +3092,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Task"
+            "value": "View task"
           }
         }
       }
@@ -3109,7 +3109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review and Act"
+            "value": "Review"
           }
         }
       }
@@ -3126,7 +3126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See What Happened"
+            "value": "View details"
           }
         }
       }
@@ -3143,7 +3143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Run"
+            "value": "View run"
           }
         }
       }
@@ -3160,7 +3160,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Results"
+            "value": "View results"
           }
         }
       }
@@ -3245,7 +3245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Workspace"
+            "value": "Choose workspace"
           }
         }
       }
@@ -3874,7 +3874,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry Now"
+            "value": "Retry"
           }
         }
       }
@@ -3891,7 +3891,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect a Computer"
+            "value": "Connect a computer"
           }
         }
       }
@@ -3908,7 +3908,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Computer"
+            "value": "Waiting for computer"
           }
         }
       }
@@ -4061,7 +4061,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Details"
+            "value": "Task details"
           }
         }
       }
@@ -4175,7 +4175,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue on Your Computer"
+            "value": "Continue on your computer"
           }
         }
       }
@@ -4226,7 +4226,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task Progress"
+            "value": "Task progress"
           }
         }
       }
@@ -4243,7 +4243,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Run Details"
+            "value": "Open run details"
           }
         }
       }
@@ -4311,7 +4311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting Approval"
+            "value": "Awaiting approval"
           }
         }
       }
@@ -4328,7 +4328,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs Attention"
+            "value": "Needs attention"
           }
         }
       }
@@ -4362,7 +4362,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "In progress"
           }
         }
       }
@@ -4379,7 +4379,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Status Unknown"
+            "value": "Status unknown"
           }
         }
       }
@@ -4549,7 +4549,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run Details"
+            "value": "Run details"
           }
         }
       }
@@ -4634,7 +4634,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load More"
+            "value": "Load more"
           }
         }
       }
@@ -4651,7 +4651,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Earlier Activity"
+            "value": "Hide earlier"
           }
         }
       }
@@ -4668,7 +4668,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View All Activity"
+            "value": "View all Activity"
           }
         }
       }
@@ -4685,7 +4685,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity History"
+            "value": "Activity history"
           }
         }
       }
@@ -4791,7 +4791,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reply and Continue"
+            "value": "Reply & continue"
           }
         }
       }
@@ -4808,7 +4808,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Information and Continue"
+            "value": "Add info & continue"
           }
         }
       }
@@ -4825,7 +4825,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Information and Continue"
+            "value": "Add info & continue"
           }
         }
       }
@@ -4842,7 +4842,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm and Continue"
+            "value": "Confirm & continue"
           }
         }
       }
@@ -4859,7 +4859,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approve on Your Computer"
+            "value": "Approve on computer"
           }
         }
       }
@@ -4876,7 +4876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue on Your Computer"
+            "value": "Continue on computer"
           }
         }
       }
@@ -4910,7 +4910,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Submission Status"
+            "value": "Check status"
           }
         }
       }
@@ -4944,7 +4944,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decision Notes"
+            "value": "Decision notes"
           }
         }
       }
@@ -4961,7 +4961,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason for Returning (Optional)"
+            "value": "Reason (optional)"
           }
         }
       }
@@ -4995,7 +4995,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Additional Information"
+            "value": "Additional info"
           }
         }
       }
@@ -5029,7 +5029,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Additional Notes (Optional)"
+            "value": "Notes (optional)"
           }
         }
       }
@@ -5250,7 +5250,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Human Input Requested"
+            "value": "Human input requested"
           }
         }
       }
@@ -5267,7 +5267,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Human Input Received"
+            "value": "Human input received"
           }
         }
       }
@@ -5284,7 +5284,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Handed Off"
+            "value": "Handed off"
           }
         }
       }
@@ -5403,7 +5403,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs Attention"
+            "value": "Needs attention"
           }
         }
       }
@@ -5437,7 +5437,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "In progress"
           }
         }
       }
@@ -5454,7 +5454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting to Start"
+            "value": "Waiting to start"
           }
         }
       }
@@ -5505,7 +5505,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting to Start"
+            "value": "Waiting to start"
           }
         }
       }
@@ -5522,7 +5522,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "In progress"
           }
         }
       }
@@ -5539,7 +5539,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Reply"
+            "value": "Waiting for reply"
           }
         }
       }
@@ -5556,7 +5556,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting Approval"
+            "value": "Awaiting approval"
           }
         }
       }
@@ -5709,7 +5709,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to Run"
+            "value": "Ready"
           }
         }
       }
@@ -5743,7 +5743,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Progress"
+            "value": "In progress"
           }
         }
       }
@@ -5760,7 +5760,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting Approval"
+            "value": "Awaiting approval"
           }
         }
       }
@@ -5794,7 +5794,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Reply"
+            "value": "Waiting for reply"
           }
         }
       }
@@ -5896,7 +5896,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause Task"
+            "value": "Pause task"
           }
         }
       }
@@ -5998,7 +5998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Again When Ready"
+            "value": "Check again"
           }
         }
       }
@@ -6049,7 +6049,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the Previous Run"
+            "value": "Previous run"
           }
         }
       }
